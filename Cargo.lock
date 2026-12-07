@@ -2621,7 +2621,7 @@ dependencies = [
 
 [[package]]
 name = "lapacho-core"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "aes-gcm",
  "ammonia",
@@ -2640,7 +2640,7 @@ dependencies = [
 
 [[package]]
 name = "lapacho-desktop"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -2664,7 +2664,7 @@ dependencies = [
 
 [[package]]
 name = "lapacho-mobile-bridge"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "lapacho-core",
  "lapacho-predict",
@@ -2677,14 +2677,14 @@ dependencies = [
 
 [[package]]
 name = "lapacho-predict"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "lapacho-sync"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -2700,7 +2700,7 @@ dependencies = [
 
 [[package]]
 name = "lapacho-voice"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "bzip2 0.6.1",
  "sherpa-onnx",
@@ -2709,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "lapacho-voice-bridge"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "lapacho-voice",
  "thiserror 2.0.18",
