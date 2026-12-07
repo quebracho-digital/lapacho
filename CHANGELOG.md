@@ -4,7 +4,7 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
-### Desktop — one Lapacho at a time
+### Desktop — one Lapacho at a time (`0.1.57`)
 
 Opening Lapacho while it is already running shows the running window instead
 of starting a second process; before, each launch added one more, all
