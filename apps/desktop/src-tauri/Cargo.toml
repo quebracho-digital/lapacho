@@ -30,6 +30,9 @@ tauri = { version = "2", features = ["tray-icon"] }
 # Global shortcut (Ctrl+Shift+Alt+L, Lapacho-exclusive) to toggle the window.
 # Driven from Rust only, so it needs no webview capability entry.
 tauri-plugin-global-shortcut = "2"
+# One Lapacho per session: a second launch shows the running window and exits,
+# instead of a second process fighting over the clipboard and the tray.
+tauri-plugin-single-instance = "2"
 arboard = "3"
 clipboard-master = "4"
 # Image clipboard support: PNG encode/decode + tray thumbnail resize.

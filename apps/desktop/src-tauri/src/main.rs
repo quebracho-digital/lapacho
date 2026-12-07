@@ -1196,6 +1196,11 @@ fn main() {
     block_shutdown_signals();
     mitigate_webkit_blank_window();
     let app = tauri::Builder::default()
+        // Must be the first plugin: a second launch hands over to this one,
+        // which shows its window, and then exits before touching anything.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            tray::show_main(app);
+        }))
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
