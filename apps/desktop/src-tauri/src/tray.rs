@@ -121,7 +121,8 @@ fn tray_icon_from_thumb(b64: &str) -> Option<tauri::image::Image<'static>> {
     let mut bytes = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
     if bytes.len() == THUMB_SIDE * THUMB_SIDE * 4 {
         frame_thumb(&mut bytes);
-        Some(tauri::image::Image::new_owned(bytes, THUMB_SIDE as u32, THUMB_SIDE as u32))
+        let side = THUMB_SIDE as u32;
+        Some(tauri::image::Image::new_owned(bytes, side, side))
     } else {
         None
     }
@@ -453,8 +454,12 @@ mod frame_tests {
     fn frame_covers_the_edge_and_keeps_the_inside() {
         let mut px = vec![0u8; THUMB_SIDE * THUMB_SIDE * 4];
         frame_thumb(&mut px);
-        let at = |x: usize, y: usize| &px[(y * THUMB_SIDE + x) * 4..(y * THUMB_SIDE + x) * 4 + 4];
-        for (x, y) in [(0, 0), (THUMB_SIDE - 1, 0), (0, 9), (THUMB_SIDE - 1, THUMB_SIDE - 1), (9, THUMB_SIDE - 1)] {
+        let at = |x: usize, y: usize| {
+            let i = (y * THUMB_SIDE + x) * 4;
+            &px[i..i + 4]
+        };
+        let last = THUMB_SIDE - 1;
+        for (x, y) in [(0, 0), (last, 0), (0, 9), (last, last), (9, last)] {
             assert_eq!(at(x, y), THUMB_FRAME_RGBA);
         }
         assert_eq!(at(1, 1), [0, 0, 0, 0]);
