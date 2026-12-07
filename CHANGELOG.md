@@ -4,6 +4,14 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Desktop — one Lapacho at a time
+
+Opening Lapacho while it is already running shows the running window instead
+of starting a second process; before, each launch added one more, all
+watching the clipboard and each with its own tray icon. Image icons in the
+tray get a 1 px grey frame, so a dark image no longer vanishes into a dark
+panel.
+
 ### Keyboard — a tap read by the word it continues (`0.1.56`)
 
 A tap near the edge of a letter key that no word can follow is read as the key
