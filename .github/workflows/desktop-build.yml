@@ -56,7 +56,11 @@ jobs:
       # the script runs and fetches them again (~50 MB), as in a cold build.
       - name: Re-run sherpa-onnx's build script
         shell: bash
-        run: rm -rf target/sherpa-onnx-prebuilt target/*/.fingerprint/sherpa-onnx-sys-* target/*/build/sherpa-onnx-sys-* target/*/*/.fingerprint/sherpa-onnx-sys-* target/*/*/build/sherpa-onnx-sys-*
+        # Old cargo layout: build/sherpa-onnx-sys-<hash>; newer one:
+        # build/sherpa-onnx-sys/<hash>, which the old globs missed.
+        run: |
+          rm -rf target/sherpa-onnx-prebuilt
+          find target \( -name 'sherpa-onnx-sys' -o -name 'sherpa-onnx-sys-*' \) -type d -prune -exec rm -rf {} + 2>/dev/null || true
       - uses: taiki-e/install-action@v2
         with:
           tool: trunk
