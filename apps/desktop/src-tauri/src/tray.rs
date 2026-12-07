@@ -94,12 +94,34 @@ fn item_label(item: &ClipboardItem) -> String {
     base
 }
 
+/// Side of the square RGBA thumbnail produced by `images.rs`.
+const THUMB_SIDE: usize = 18;
+
+/// Mid-grey of the 1 px frame around an image icon. It stands out from both a
+/// dark and a light panel, so an image that is mostly black (or white) does
+/// not vanish into the panel.
+const THUMB_FRAME_RGBA: [u8; 4] = [0xB0, 0xB0, 0xB0, 0xFF];
+
+/// Paints a 1 px frame over the outer pixels of a `THUMB_SIDE`² RGBA buffer.
+fn frame_thumb(bytes: &mut [u8]) {
+    for y in 0..THUMB_SIDE {
+        for x in 0..THUMB_SIDE {
+            if x == 0 || y == 0 || x == THUMB_SIDE - 1 || y == THUMB_SIDE - 1 {
+                let i = (y * THUMB_SIDE + x) * 4;
+                bytes[i..i + 4].copy_from_slice(&THUMB_FRAME_RGBA);
+            }
+        }
+    }
+}
+
 /// Decodes an 18×18 RGBA thumbnail (base64, as produced by `images.rs`) into a
-/// native menu icon. `None` if it doesn't decode to exactly 18×18×4 bytes.
+/// native icon with a 1 px frame. `None` if it doesn't decode to exactly
+/// 18×18×4 bytes.
 fn tray_icon_from_thumb(b64: &str) -> Option<tauri::image::Image<'static>> {
-    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
-    if bytes.len() == 18 * 18 * 4 {
-        Some(tauri::image::Image::new_owned(bytes, 18, 18))
+    let mut bytes = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+    if bytes.len() == THUMB_SIDE * THUMB_SIDE * 4 {
+        frame_thumb(&mut bytes);
+        Some(tauri::image::Image::new_owned(bytes, THUMB_SIDE as u32, THUMB_SIDE as u32))
     } else {
         None
     }
@@ -421,4 +443,21 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     }
     builder.build(app)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+
+    #[test]
+    fn frame_covers_the_edge_and_keeps_the_inside() {
+        let mut px = vec![0u8; THUMB_SIDE * THUMB_SIDE * 4];
+        frame_thumb(&mut px);
+        let at = |x: usize, y: usize| &px[(y * THUMB_SIDE + x) * 4..(y * THUMB_SIDE + x) * 4 + 4];
+        for (x, y) in [(0, 0), (THUMB_SIDE - 1, 0), (0, 9), (THUMB_SIDE - 1, THUMB_SIDE - 1), (9, THUMB_SIDE - 1)] {
+            assert_eq!(at(x, y), THUMB_FRAME_RGBA);
+        }
+        assert_eq!(at(1, 1), [0, 0, 0, 0]);
+        assert_eq!(at(9, 9), [0, 0, 0, 0]);
+    }
 }
