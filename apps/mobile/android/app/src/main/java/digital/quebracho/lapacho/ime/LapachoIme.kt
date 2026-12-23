@@ -1241,7 +1241,6 @@ class LapachoIme : InputMethodService() {
             knows = p::knows,
         )
         if (meant == key[0]) return type(shifted(key))
-        Log.i(TAG, "tap on ${key} read as '$meant'")
         if (meant == ' ') output(" ") else type(shifted(meant.toString()))
     }
 

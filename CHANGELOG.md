@@ -4,6 +4,12 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — typed letters no longer reach the system log
+
+When a tap near an edge was read as the key beside it, the keyboard wrote both
+letters to logcat (since `0.1.56`). It logs neither now, and a test fails when
+a log call writes a value nobody has reviewed.
+
 ### Desktop — one Lapacho at a time (`0.1.57`)
 
 Opening Lapacho while it is already running shows the running window instead
