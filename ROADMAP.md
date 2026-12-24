@@ -25,6 +25,8 @@ What to work on, in order. The sections below hold the detail.
 - **Now:** test the Android build on a real Samsung (keyboard fixes of
   `0.1.49`, swipe calibration); try the Fabric example plugins
   (`terms-assistant`, `fact-check`) against a real model.
+  **Translate plugin, desktop first** (raised 2026-10-30): Lapacho replaces
+  the Cinnamon translator applet for quick translations on Leo's laptop.
 - **Next:** multi-client sync (P4) — it blocks every watch and every second
   device; then a Wear OS viewer on a Galaxy Watch5 Pro, the watch we have.
 - **Later:** Lapacho Voice, *Lapacho Fabric* on Android, the terms
@@ -229,6 +231,16 @@ What to work on, in order. The sections below hold the detail.
 
 ### 🧩 Plugins
 
+- [ ] **Translate a clip** (asked 2026-10-19, raised to *Now* 2026-10-30) —
+  the clip translated into a language picked once, saved as a new clip; the
+  original stays. Desktop first: Leo dropped Cinnamon's translator applet
+  (`PanelTranslator@klangman`) to use Lapacho instead.
+  - **Engine: a small model that only translates**, not a general LLM —
+    Bergamot (Firefox's translation models, ~20 MB per language pair) or
+    Opus-MT (Marian); check each one's licence against the plugin rule.
+    Runs on the laptop, offline.
+  - **minisforum when reachable** (home LAN or VPN) for a bigger model;
+    otherwise the local one. Same engine later for the Android keyboard.
 - [ ] **Read the terms before accepting them** (idea and plan, 2026-10-06) — turns a terms-and-conditions or privacy-policy text into a
   short report: what data is collected, shared or sold and with whom,
   retention, auto-renewal and how to cancel, arbitration and class-action

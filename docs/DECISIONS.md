@@ -212,6 +212,65 @@ week, take it out: it costs a weaker promise.
 
 ---
 
+## How a tap is read, and the evidence
+
+Every decision here says what it rests on: a published source, a test of ours,
+or nothing. The simulations use an invented typist, with taps scattered around
+each key; they show the code does what it should, not how much a person gains.
+
+| Decision | Evidence |
+|---|---|
+| **The middle of a key is always that key** (borders move by a quarter of a key at most) | Published: resizing targets by a language model with a protected centre cut keystroke errors by 6 to 17 % against fixed keys on four test sets; without it, errors were 10 % *worse* on two of them. Nine participants, a model that uses context [1]. It backs the rule, not our numbers. The quarter of a key is our assumption, not verified |
+| **The drawn keys never move** | Published: of two self-adjusting keyboards, the one that kept a stable rectangular layout was significantly faster than no adaptation [2]. We read the abstract only, and it is about ten fingers on a large touchscreen, not a phone |
+| **Taps land off centre, and correcting it helps** | Published: in a game with 72 945 installations, people touched 1.4 to 2.2 mm below the keys' centre on the phones reported; a correction fitted to the data gave a 7.7 % lower error rate [3] |
+| **The eye's angle shows up as an offset, no camera needed** | Published: people aim with what they see of the finger's top while the screen senses its underside, a parallax error [4]. That a per-key average is enough to correct it on a phone is our assumption, not verified on a person |
+| **An offset per user, learned from their taps** | Published: Gboard did it with 7 groups of keys and at most the last 800 taps, for "small-but-significant" gains; in Spanish (Spain), +0.63 % speed and 0.75 % fewer modified words [5]. Part of that comes from another setting tuned at the same time. Our simulated typist: 2 492 misses → 355 on five biased keys, 49 → 112 on the rest. Expect the small number, not ours |
+| **One offset per key, not per group** | Our assumption, not verified. Gboard groups keys so that few taps do not overfit; we wait for 30 taps on a key and trust them gradually instead |
+| **7 days, 30 taps, a miss counts three times** | Our assumption, not verified |
+| **The commoner letter wins the strip between two keys** | No source for frequency without context. Our simulation, below |
+| **A space guessed inside "blockchain" is taken back** | Our tests: `TapGuessTest`, and the word typed on an emulator with a low c, before and after deleting the guess |
+| **No typed letters in the log** | Our test: `LogPrivacyTest` failed on `0.1.56`'s two logged letters and passes without them; while typing on an emulator, the log held only counts and timings |
+
+**Letter frequency.** The maintainer asked for keys sized by how much each
+letter is used, taken from each language's usual figures. It applies to the
+invisible border only. The plain version did not pass our own bar: in the same
+simulation, English w went from 43 misses to 107. So a letter under 1 % of the
+languages in use neither gains nor loses.
+
+| 20 000 words, by real use | Misses before | After | |
+|---|---|---|---|
+| Spanish, steady hand (scatter 0.2 of a key) | 1 188 | 1 082 | −9 % |
+| Spanish, loose hand (0.27) | 6 144 | 5 834 | −5 % |
+| English, steady | 1 249 | 1 143 | −8 % |
+| English, loose | 6 141 | 5 804 | −5 % |
+
+w, k, x, q, z, j and ñ: the same misses in all four. The price is paid by letters
+in the middle, such as f and y: up to 3.8 more misses per hundred taps
+with a loose hand. `LetterPriorTest` keeps these limits.
+
+*Where the figures come from.* 1 200 articles per language, evenly spaced over
+Wikimedia's plain-text dump of 2023-11-01 (CC BY-SA 3.0 and GFDL; 3.3 million
+letters in Spanish, 5.4 in English). `tools/letter_freq.py wikipedia es 12`, or
+`en 12`, makes the table again; only the counts are in the repo. á counts as a,
+and so on, because the same key types it; ñ is its own.
+Cross-checked with public-domain novels from Project Gutenberg (*Don Quijote*
+2000, *La Regenta* 17073, *Fortunata y Jacinta* 17013; *Moby Dick* 2701, *Pride and
+Prejudice* 1342, *Middlemarch* 145): most letters agree within a point. The
+gaps over a point are Spanish i (7.6 % against 6.0 %), a (12.1 against 13.3) and
+q (0.5 against 1.6), and English h (4.4 against 6.5) and c (3.6 against 2.4). Wikipedia won for its modern vocabulary; it is
+poorer in dialogue than a chat, and we have not measured what that costs.
+
+**Not done:** the likelihood of the next letter from the ones already typed. It is
+what [1] measured and should help more; it is planned for a later version.
+
+[1] Gunawardana, Paek, Meek, [Usability Guided Key-Target Resizing for Soft Keyboards](https://microsoft.com/en-us/research/wp-content/uploads/2016/02/paper-final.pdf), IUI 2010.
+[2] Findlater, Wobbrock, [Personalized Input: Improving Ten-Finger Touchscreen Typing through Automatic Adaptation](https://doi.org/10.1145/2207676.2208520), CHI 2012.
+[3] Henze, Rukzio, Boll, [Observational and Experimental Investigation of Typing Behaviour using Virtual Keyboards on Mobile Devices](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/1-hci/hci-paper/2012/2012-henze_observational.pdf), CHI 2012.
+[4] Holz, Baudisch, [Understanding Touch](https://siplab.org/projects/Understanding_Touch), CHI 2011.
+[5] Sivek, Riley, [Spatial Model Personalization in Gboard](https://arxiv.org/pdf/2209.11311), MobileHCI 2022.
+
+---
+
 ## Learning mode — a keyboard that learns only while it is red (proposed)
 
 |  |  |
