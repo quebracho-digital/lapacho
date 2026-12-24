@@ -36,10 +36,13 @@ class PrivateFieldTest {
 
     /** "Show password" that turns the field into plain text: the same password is in it. */
     @Test fun aPasswordFieldThatBecomesTextWithThePasswordInItStaysPrivate() {
-        assertTrue(staysPrivate(wasPrivate = true, restarting = true, cursor = 8))
-        // Emptied, or another session: a new text.
-        assertFalse(staysPrivate(wasPrivate = true, restarting = true, cursor = 0))
-        assertFalse(staysPrivate(wasPrivate = true, restarting = false, cursor = 8))
-        assertFalse(staysPrivate(wasPrivate = false, restarting = true, cursor = 8))
+        // The same view: wherever the cursor is, and before anything is typed.
+        assertTrue(staysPrivate(wasPrivate = true, restarting = true, sameView = true, hasText = false))
+        // A web page does not say which input it is: the text does.
+        assertTrue(staysPrivate(wasPrivate = true, restarting = true, sameView = false, hasText = true))
+        assertFalse(staysPrivate(wasPrivate = true, restarting = true, sameView = false, hasText = false))
+        // Another field, or one that never was.
+        assertFalse(staysPrivate(wasPrivate = true, restarting = false, sameView = true, hasText = true))
+        assertFalse(staysPrivate(wasPrivate = false, restarting = true, sameView = true, hasText = true))
     }
 }

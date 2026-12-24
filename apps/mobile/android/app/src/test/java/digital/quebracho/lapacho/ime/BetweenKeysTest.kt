@@ -41,7 +41,7 @@ class BetweenKeysTest {
 
     /** Taps scattered around a middle key: few are refused, and many of the wrong ones are among them. */
     @Test fun aSteadyHandIsSeldomRefusedAndMissesLess() {
-        for ((spread, most) in listOf(0.17f to 0.02f, 0.2f to 0.045f, 0.27f to 0.12f)) {
+        for ((spread, most) in listOf(0.17f to 0.01f, 0.2f to 0.025f, 0.27f to 0.07f)) {
             val r = Random(11)
             val taps = 200_000
             var refused = 0
@@ -57,7 +57,7 @@ class BetweenKeysTest {
             }
             println("password taps, spread $spread: refused ${100f * refused / taps}%, wrong ${100f * wrongBefore / taps}% -> ${100f * wrong / taps}%")
             assertTrue("$spread: $refused", refused < taps * most)
-            assertTrue("$spread: $wrongBefore -> $wrong", wrong < wrongBefore * 0.7)
+            assertTrue("$spread: $wrongBefore -> $wrong", wrong < wrongBefore * 0.8)
         }
     }
 }

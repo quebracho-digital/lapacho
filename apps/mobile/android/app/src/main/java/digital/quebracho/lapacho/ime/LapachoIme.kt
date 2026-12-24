@@ -110,6 +110,8 @@ class LapachoIme : InputMethodService() {
     private var privateField = false
     // A password or a PIN: a tap between two keys types nothing; see [betweenKeys].
     private var passwordField = false
+    // Until when the keyboard shows that a tap was refused.
+    private var rejectedUntil = 0L
     private var secretOnClipboard = false
     // Search mode: non-null while searching. The keys edit [query] instead of
     // the field, and the strip shows what in this pool matches it.
@@ -310,13 +312,14 @@ class LapachoIme : InputMethodService() {
         // keystroke). This is also the read half of the P0 exit criterion:
         // after a Force Stop of either process, this must still show the
         // last items the companion saved.
-        privateField = info != null && (isPrivateField(info.inputType, info.imeOptions) ||
-            staysPrivate(privateField, restarting, info.initialSelEnd))
+        // Asked only of a field that was private: it is a call to the app.
+        val sameField = info != null && privateField &&
+            staysPrivate(privateField, restarting, sameView = info.fieldId > 0, hasText = hasText(info))
+        privateField = info != null && (sameField || isPrivateField(info.inputType, info.imeOptions))
         enterAction = info?.let { enterAction(it.inputType, it.imeOptions) }
         showEnter()
         prose = info != null && LetterPrior.fits(info.inputType)
-        passwordField = info != null && (isPasswordField(info.inputType) ||
-            staysPrivate(passwordField, restarting, info.initialSelEnd))
+        passwordField = info != null && (sameField && passwordField || isPasswordField(info.inputType))
         loadTaps()
         // A dictionary imported or removed in the companion since the last
         // show: new words, and possibly new keys to hold. Before the layer
@@ -371,6 +374,13 @@ class LapachoIme : InputMethodService() {
         clips = repo.recent(TOP_N)
         Log.i(TAG, "recent($TOP_N) took ${(System.nanoTime() - t0) / 1_000_000}ms, ${clips.size} items")
         refreshStrip()
+    }
+
+    /** Whether the field has text on either side of the cursor; an app that does not answer counts as yes. */
+    private fun hasText(info: EditorInfo): Boolean {
+        if (info.initialSelStart > 0 || info.initialSelEnd > 0) return true
+        val ic = currentInputConnection ?: return true
+        return ic.getTextBeforeCursor(1, 0)?.isEmpty() != true || ic.getTextAfterCursor(1, 0)?.isEmpty() != true
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -504,9 +514,27 @@ class LapachoIme : InputMethodService() {
         pasteStrip.postDelayed(stripRefresh, STRIP_DEBOUNCE_MS)
     }
 
+    /**
+     * A refused tap has to be seen: vibration can be off, and a letter
+     * missing behind the dots cannot. The whole keyboard turns red, which no
+     * skin can hide, and the strip says why. The same whichever keys the tap
+     * was between, and for [REJECTED_MS] even if more keys follow.
+     */
+    private fun showRejected(): Boolean {
+        val left = rejectedUntil - SystemClock.uptimeMillis()
+        val show = passwordField && left > 0
+        (learningBar.parent as? View)?.setBackgroundColor(if (show) LEARNING_COLOR else bgColor)
+        if (show) {
+            pasteStrip.addView(pasteButton(strings.getString(R.string.tap_rejected)) {})
+            pasteStrip.postDelayed(stripRefresh, left)
+        }
+        return show
+    }
+
     private fun refreshStrip() {
         pasteStrip.removeCallbacks(stripRefresh)
         pasteStrip.removeAllViews()
+        if (showRejected()) return
         // Learning is otherwise invisible: the word stays where it was and the
         // strip goes back to the clips, so the only way to tell it worked was
         // to type the word's first letters again — and the word itself is
@@ -933,6 +961,8 @@ class LapachoIme : InputMethodService() {
                     if (passwordField && fallsBetween(v, event.getX(event.actionIndex), event.getY(event.actionIndex))) {
                         // No highlight either: nothing was pressed.
                         feedback.rejected()
+                        rejectedUntil = SystemClock.uptimeMillis() + REJECTED_MS
+                        refreshStrip()
                         return@setOnTouchListener true
                     }
                     // After the flush: a rolled key before this one reads its own.
@@ -1713,8 +1743,9 @@ class LapachoIme : InputMethodService() {
         fun betweenKeys(fx: Float, fy: Float, left: Boolean, right: Boolean, above: Boolean): Boolean =
             left && fx < DOUBT || right && fx > 1 - DOUBT || above && fy < DOUBT || fy > 1 - DOUBT
 
+        private const val REJECTED_MS = 1200L
         /** Each key's side of the strip where a tap in a password is refused, in keys. */
-        const val DOUBT = 0.05f
+        const val DOUBT = 0.03f
 
         /**
          * What ↵ does in a field, or null for a line break: only when the
@@ -1747,13 +1778,14 @@ class LapachoIme : InputMethodService() {
         /**
          * Whether a field that no longer says it is private still is: "show
          * password" can turn a password field into plain text with the
-         * password in it. Android calls that [restarting] the same field, and
-         * its [cursor] is not at the start. Moving between two inputs of a web
-         * page can look the same; then the second one only goes without
-         * suggestions until the keyboard closes or it is emptied.
+         * password in it. Android calls that [restarting], and if the view
+         * has an id it is the [sameView]. A web page is one view, often with
+         * no id, and moving to its next input looks the same: there the field
+         * stays private only if it [hasText]. When it errs, the next input
+         * goes without suggestions until the keyboard closes.
          */
-        fun staysPrivate(wasPrivate: Boolean, restarting: Boolean, cursor: Int): Boolean =
-            wasPrivate && restarting && cursor > 0
+        fun staysPrivate(wasPrivate: Boolean, restarting: Boolean, sameView: Boolean, hasText: Boolean): Boolean =
+            wasPrivate && restarting && (sameView || hasText)
 
         /**
          * Where the ?123 / abc key goes: to the numbers from the letters, and

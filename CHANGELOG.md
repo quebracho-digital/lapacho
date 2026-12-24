@@ -16,8 +16,9 @@ navigation bar until the keyboard is closed.
 ### Keyboard — in a password, a tap between two keys types nothing (`0.1.57`)
 
 Behind the dots you cannot see a wrong letter. In password and PIN fields a tap
-on the line between two keys is now refused: the key does not light up, the phone
-gives two short ticks, and you tap again. Space, ⌫, ⇧ and ↵ always work.
+on the line between two keys is now refused: the keyboard turns red for a moment,
+the strip says "Between two keys: tap again", and the phone gives two short ticks
+if vibration is on. It looks the same whichever keys they were. Space, ⌫, ⇧ and ↵ always work.
 
 ### Keyboard — vibration and sound have their own switches (`0.1.57`)
 
@@ -62,8 +63,8 @@ A tap in the gap types the key below it, where it used to paste a whole clip.
 The middle of a key is now always that key, whatever the word, the language or
 *Learn my taps* say: before, a border moved by learning could bring the zone
 where the word decides as far as the key's centre. And a password field that
-"show password" turns into a plain one stays private while the password is in
-it: no reading of taps, suggestions, history or learning there.
+"show password" turns into a plain one stays private, also empty or with the
+cursor at the start: no reading of taps, suggestions, history or learning there.
 
 ### Keyboard — a doubtful tap goes to the commoner letter (`0.1.57`)
 

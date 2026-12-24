@@ -84,6 +84,7 @@
     <string name="learn_chip">aprender «%1$s»</string>
     <string name="fav_add">⭐ agregar %1$s a favoritos</string>
     <string name="fav_remove">quitar %1$s de favoritos</string>
+    <string name="tap_rejected">Entre dos teclas: tocá de nuevo</string>
     <string name="private_field">🔒 campo privado: historial oculto</string>
     <string name="no_clips">(sin clips)</string>
     <string name="no_results">(sin resultados)</string>
