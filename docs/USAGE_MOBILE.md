@@ -433,10 +433,11 @@ thumbnail come out black.
 - Excluded from Google backup, and from the copy Android makes when you move to a
   new phone.
 - The text you type is never recorded; only copied clips are. Suggestions are
-  looked up in a fixed dictionary and nothing about them is stored — except
-  the words you explicitly teach it, which the app lists and can forget.
-- *Learn my taps*, only if you turn it on, keeps counts and average offsets per
-  key for as long as you want them: how often you type each letter, never what.
+  looked up in a fixed dictionary and nothing about them is stored. There are
+  two exceptions, both your choice: the words you explicitly teach it, which the
+  app lists and can forget, and *Learn my taps*, off by default, which keeps
+  counts and average offsets per key until you delete them: how often you type
+  each letter, never the text.
 - Secrets are never stored and never displayed.
 - Dictation is a separate app with the microphone and no network; the
   keyboard has neither.
