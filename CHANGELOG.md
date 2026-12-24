@@ -4,6 +4,11 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — a high tap no longer pastes a clip (`0.1.57`)
+
+There is now a 10 dp gap between the paste strip and the row of keys under it.
+A tap in the gap types the key below it, where it used to paste a whole clip.
+
 ### Keyboard — what you touch is what you type (`0.1.57`)
 
 The middle of a key is now always that key, whatever the word, the language or

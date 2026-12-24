@@ -66,6 +66,8 @@ The same text copied twice keeps one entry.
 
 Tap a clip in the strip: it is typed into the field, exactly as it was copied.
 Scroll the strip sideways for older ones (the 20 most recent are shown).
+The gap between the strip and the keys belongs to the keys: a tap there types the
+letter below it and never pastes.
 **Hold** a clip to change it first — see [Plugins](#plugins).
 
 ## Plugins

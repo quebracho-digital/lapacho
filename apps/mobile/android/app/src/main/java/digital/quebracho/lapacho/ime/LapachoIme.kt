@@ -150,6 +150,8 @@ class LapachoIme : InputMethodService() {
     // Where on its key the last press landed, as fractions of its width and
     // height; see [meantKey].
     private var tapAt = 0.5f to 0.5f
+    // Pixels between the paste strip and the top row's keys; see [STRIP_GAP_DP].
+    private var stripGap = 0
     // The last tap read as another key, until it is settled; see [TapGuess].
     private var guess: TapGuess? = null
     // The learning mode, see [TapStore]: what it knows, read on every show,
@@ -260,7 +262,10 @@ class LapachoIme : InputMethodService() {
             "keys" to keyRows,
             "actions" to buildActionRow(),
         )
-        for (name in skin?.keyboard ?: listOf("strip", "keys", "actions")) root.addView(blocks.getValue(name))
+        val order = skin?.keyboard ?: listOf("strip", "keys", "actions")
+        for (name in order) root.addView(blocks.getValue(name))
+        val stripOverKeys = "strip" in order && order.indexOf("keys") == order.indexOf("strip") + 1
+        stripGap = if (stripOverKeys) dp(STRIP_GAP_DP).toInt() else 0
         applyLayout()
         // Targeting API 35 draws edge-to-edge: without this the navigation
         // bar's buttons land on top of the bottom key row.
@@ -820,6 +825,7 @@ class LapachoIme : InputMethodService() {
         weight: Float,
         alternates: String? = null,
         color: Int = keyColor,
+        gap: Int = 0,
         onClick: () -> Unit,
     ): TextView =
         TextView(this).apply {
@@ -830,14 +836,17 @@ class LapachoIme : InputMethodService() {
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, KEY_TEXT_DP)
             // The gap between keys is drawn, not a margin: a margin is a strip
             // no key owns, and a fast tap that landed there typed nothing.
+            // [gap], the same way, is over the key and part of it.
             val m = dp(2f).toInt()
             background = RippleDrawable(
                 ColorStateList.valueOf(Color.GRAY),
-                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(6f) }, m),
+                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(6f) }, m, m + gap, m, m),
                 null,
             )
             isClickable = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp).toInt() + 2 * m, weight)
+            // Centres the letter on the key as drawn.
+            setPadding(0, gap, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp).toInt() + 2 * m + gap, weight)
             if (alternates == null) {
                 pressable(this, onClick)
                 return@apply
@@ -1017,7 +1026,8 @@ class LapachoIme : InputMethodService() {
 
     /** A row of [keys] floating above [anchor]; a pick runs and closes it. */
     private fun popupKeys(anchor: View, keys: List<Pair<String, () -> Unit>>) {
-        popupNear(anchor, -(anchor.height + dp(keyHeightDp + 8f)).toInt()) { row, popup ->
+        // Over the key as drawn: the top row's views reach higher than that.
+        popupNear(anchor, -dp(2 * keyHeightDp + 12f).toInt()) { row, popup ->
             for ((label, action) in keys) {
                 row.addView(
                     keyButton(label, 1f) { popup.dismiss(); action() }.apply {
@@ -1087,13 +1097,13 @@ class LapachoIme : InputMethodService() {
      * rolled typing there is nearly always one — the letter after a capital
      * was the one lost.
      */
-    private fun buildKeyRow(keys: List<String>, withShift: Boolean = false, withBackspace: Boolean = false): LinearLayout =
+    private fun buildKeyRow(keys: List<String>, withShift: Boolean = false, withBackspace: Boolean = false, gap: Int = 0): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             if (withShift) {
                 // Click and hold are both wired below, so the key itself takes none.
                 addView(
-                    keyButton("", 1.5f) {}.also { key ->
+                    keyButton("", 1.5f, gap = gap) {}.also { key ->
                         holdToOpen(
                             key,
                             LONG_PRESS_MS,
@@ -1122,7 +1132,7 @@ class LapachoIme : InputMethodService() {
                 val alternates = longPress[c]
                 // Shift is read when the key is typed, not when it was drawn.
                 addView(
-                    keyButton(c, 1f, alternates) { typeMeant(c, withShift) }.also { key ->
+                    keyButton(c, 1f, alternates, gap = gap) { typeMeant(c, withShift) }.also { key ->
                         // What a swipe reads the key as; see [swipeRows].
                         if (c.length == 1 && c[0].isLetter()) key.tag = c[0]
                         // Shifted too, so the hint on the key says what the row will
@@ -1134,11 +1144,11 @@ class LapachoIme : InputMethodService() {
                 )
             }
             // Above ↵, where every other keyboard has it.
-            if (withBackspace) addView(backspaceKey(1.5f))
+            if (withBackspace) addView(backspaceKey(1.5f, gap))
         }
 
-    private fun backspaceKey(weight: Float): TextView =
-        keyButton("⌫", weight) { backspace() }.also { holdToRepeat(it, onTap = { backspace() }, onRepeat = { backspaceWord() }) }
+    private fun backspaceKey(weight: Float, gap: Int): TextView =
+        keyButton("⌫", weight, gap = gap) { backspace() }.also { holdToRepeat(it, onTap = { backspace() }, onRepeat = { backspaceWord() }) }
 
     /**
      * The letter rows, which also read a swipe across them. A touch goes to
@@ -1253,7 +1263,7 @@ class LapachoIme : InputMethodService() {
                     val c = key.tag as? Char ?: continue
                     letters.append(c)
                     centres += row.left + key.left + key.width / 2f
-                    centres += row.top + key.top + key.height / 2f
+                    centres += row.top + key.top + (key.height + gapOver(r)) / 2f
                 }
             }
             return letters.toString() to centres
@@ -1337,8 +1347,7 @@ class LapachoIme : InputMethodService() {
         val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
         val boxes = letterBoxes()
         val landed = boxes.firstOrNull { it.key == key[0] } ?: return type(shifted(key))
-        val x = landed.left + tapAt.first * landed.width
-        val y = landed.top + tapAt.second * landed.height
+        val (x, y) = landed.at(tapAt.first, tapAt.second)
         val meant = if (guess?.refuses(word, key[0]) == true) key[0] else taps.zones.read(
             profile(), word, landed, x, y, boxes, overSpace, isPrefix = ::isPrefix, knows = predictor::knows,
             prior = if (prose) letterPrior() else null,
@@ -1364,14 +1373,18 @@ class LapachoIme : InputMethodService() {
         return letterPriors[layoutIndex]
     }
 
-    /** Every letter key on screen; see [TapZones]. */
+    /** The gap inside the views of row [r]: only the top one is next to the strip. */
+    private fun gapOver(r: Int) = if (r == 0) stripGap else 0
+
+    /** Every letter key on screen, as drawn; see [TapZones]. */
     private fun letterBoxes(): List<KeyBox> = buildList {
         for (r in 0 until keyRows.childCount) {
             val row = keyRows.getChildAt(r) as? ViewGroup ?: continue
+            val gap = gapOver(r).toFloat()
             for (k in 0 until row.childCount) {
                 val key = row.getChildAt(k)
                 val c = key.tag as? Char ?: continue
-                add(KeyBox(c, (row.left + key.left).toFloat(), row.top.toFloat(), key.width.toFloat(), key.height.toFloat()))
+                add(KeyBox(c, (row.left + key.left).toFloat(), row.top + gap, key.width.toFloat(), key.height - gap, gap))
             }
         }
     }
@@ -1428,7 +1441,7 @@ class LapachoIme : InputMethodService() {
             Layer.EMOJI -> { keyRows.addView(buildEmojiPanel()); return }
         }
         val withShift = layer == Layer.LETTERS
-        rows.forEachIndexed { i, row -> keyRows.addView(buildKeyRow(row, withShift && i == rows.lastIndex, i == rows.lastIndex)) }
+        rows.forEachIndexed { i, row -> keyRows.addView(buildKeyRow(row, withShift && i == rows.lastIndex, i == rows.lastIndex, gapOver(i))) }
         relabel()
     }
 
@@ -1498,9 +1511,9 @@ class LapachoIme : InputMethodService() {
         }
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(keyButton("🔍", 1f) { startEmojiSearch() })
-            groups.forEachIndexed { i, g -> addView(keyButton(g.icon, 1f) { grid.setSelection(starts[i]) }) }
-            addView(backspaceKey(1.5f))
+            addView(keyButton("🔍", 1f, gap = stripGap) { startEmojiSearch() })
+            groups.forEachIndexed { i, g -> addView(keyButton(g.icon, 1f, gap = stripGap) { grid.setSelection(starts[i]) }) }
+            addView(backspaceKey(1.5f, stripGap))
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1689,6 +1702,12 @@ class LapachoIme : InputMethodService() {
         private const val PHRASE_LOOKBEHIND = 64
         private const val LABEL_MAX = 24
         private const val KEY_TEXT_DP = 20f
+        /**
+         * Between the paste strip and the keys under it. A tap that lands high
+         * types the key below, where it used to paste a whole clip: a wrong
+         * letter is one ⌫, a wrong page is not.
+         */
+        const val STRIP_GAP_DP = 10f
         /** Compact, normal, large: what ↕ in the ⋯ panel steps through. */
         val KEY_HEIGHTS = listOf(46f, 50f, 54f)
         private const val KEY_HEIGHT_KEY = "key_height_dp"

@@ -187,8 +187,9 @@ the key touched, it counts as the neighbour or the space bar that fits, and the
 keyboard takes that back when the rest of the word proves it wrong
 (`block hain` → `blockchain`). On the line between two keys the commoner letter
 wins. *Learn my taps*, off by default, fits the borders to your own fingers.
-The drawn keys never move, and password fields get none of this. What each
-decision rests on: [`docs/DECISIONS.md`](docs/DECISIONS.md#how-a-tap-is-read-and-the-evidence).
+The drawn keys never move, the middle of a key is always that key, and password
+fields get none of this. A tap a little over the top row types its key: a gap
+keeps it from pasting the clip above. What each decision rests on: [`docs/DECISIONS.md`](docs/DECISIONS.md#how-a-tap-is-read-and-the-evidence).
 
 **Importing a dictionary on the phone.** Download the `.dict` file from the
 [release](https://github.com/quebracho-digital/lapacho/releases) with the

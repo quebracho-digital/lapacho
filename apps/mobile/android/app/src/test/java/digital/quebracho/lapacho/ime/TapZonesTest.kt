@@ -175,6 +175,23 @@ class TapZonesTest {
         }
     }
 
+    /** The gap under the paste strip belongs to the top row's keys, and does not move their centres. */
+    @Test fun aTapInTheGapOverTheTopRowIsTheKeyBelowIt() {
+        val gap = 26f
+        val withGap = boxes.map { b -> KeyBox(b.key, b.left, b.top, b.width, b.height, if (b.top == 0f) gap else 0f) }
+        val zones = learn("qwertyuiop", TapZones(), dx = 0f, dy = 0f)
+        for (b in withGap.filter { it.top == 0f }) {
+            val (x, y) = b.at(0.5f, 0f) // the very top of the view
+            assertEquals(-gap, y, 0.01f)
+            assertEquals(b.key, zones.read("P", "", b, x, y, withGap, false, { true }, { true }))
+            val (cx, cy) = b.at(0.5f, (gap + b.height / 2) / (gap + b.height))
+            assertEquals(0f, b.dx(cx), 0.001f)
+            assertEquals(0f, b.dy(cy), 0.001f)
+        }
+        val low = withGap.first { it.key == 'z' }
+        assertEquals(low.top to low.top + low.height, low.at(0f, 0f).second to low.at(0f, 1f).second)
+    }
+
     // --- Does it help? ---
 
     /**
