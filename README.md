@@ -183,7 +183,8 @@ is a second layout, and a 🌐 key appears to switch
 ([`docs/DICTIONARIES.md`](docs/DICTIONARIES.md)).
 
 **A tap near an edge is read, not guessed blindly.** If no word can follow with
-the key touched, it counts as the neighbour or the space bar that fits. What is
+the key touched, it counts as the neighbour or the space bar that fits. After a
+short word ("no", "la") a tap low on the last row can also be the space. What is
 already typed is never changed. On the line between two keys the commoner letter
 wins. *Learn my taps*, off by default, fits the borders to your own fingers. The
 drawn keys never move, the middle of a key is always that key, and password

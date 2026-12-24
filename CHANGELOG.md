@@ -4,6 +4,15 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — a high tap on the space bar after a short word (`0.1.58`)
+
+"no", "la" or "si" and a space that landed a little high came out as "nob",
+"lan", "sib": the letter always won if any word went on that way. After a word
+of up to three letters, a tap near the bottom edge of the last row now goes to
+the space when the word is used far more than the ones that letter leads to.
+The higher the tap, the more it takes. In simulated typing half or more of those
+lost spaces come back, for at most one letter in 800.
+
 ### Keyboard — vibration no longer slows typing (`0.1.58`)
 
 In `0.1.57` each key waited for the phone's vibrator to answer before typing its

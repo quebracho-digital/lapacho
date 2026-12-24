@@ -1494,6 +1494,7 @@ class LapachoIme : InputMethodService() {
         val meant = if (guess?.refuses(word, key[0]) == true) key[0] else taps.zones.read(
             profile(), word, landed, x, y, boxes, overSpace, isPrefix = ::isPrefix, knows = predictor::knows,
             prior = if (prose) letterPrior() else null,
+            spaceOver = { w, c -> if (prose) predictor.spaceOver(w, c.toString()) else 0f },
         )
         if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()))
         if (meant == ' ') {
@@ -1717,6 +1718,11 @@ class LapachoIme : InputMethodService() {
          * bottom row once [word] is complete ("hola" + a low b is "hola "),
          * or the neighbour beside it ("c" + p on its left edge is "co").
          *
+         * Nearly every short word can go on ("no" + b is "noble"), so there
+         * the space also wins if [word] is used so much more than the words
+         * the letter leads to, see [spaceOver], that it makes up for how far
+         * above the space bar the tap was.
+         *
          * ponytail: fixed edge bands and a yes/no prefix test; where the
          * keys' borders are for this user is [TapZones]'s to say.
          */
@@ -1730,9 +1736,13 @@ class LapachoIme : InputMethodService() {
             overSpace: Boolean,
             isPrefix: (String) -> Boolean,
             knows: (String) -> Boolean,
+            spaceOver: (String, Char) -> Float = { _, _ -> 0f },
         ): Char {
             val lower = word.lowercase()
-            if (word.isEmpty() || isPrefix(lower + key)) return key
+            if (word.isEmpty()) return key
+            if (overSpace && word.length <= SPACE_WORD && fy > EDGE_LOW &&
+                spaceOver(lower, key) > SPACE_SLOPE * (1 - fy) + SPACE_MARGIN) return ' '
+            if (isPrefix(lower + key)) return key
             if (overSpace && fy > EDGE_LOW && knows(lower)) return ' '
             if (left != null && fx < EDGE_SIDE && isPrefix(lower + left)) return left
             if (right != null && fx > 1 - EDGE_SIDE && isPrefix(lower + right)) return right
@@ -1741,6 +1751,12 @@ class LapachoIme : InputMethodService() {
 
         /** Below this fraction of a key's height, a tap is near the row under it. */
         private const val EDGE_LOW = 0.6f
+        /** The longest word, in letters, that weighs a space against a letter that fits: "blockchain" keeps its c. */
+        private const val SPACE_WORD = 3
+        /** What a tap a whole key higher says for the letter, with taps scattered by 0.2 of a key: 1 / 0.2². */
+        private const val SPACE_SLOPE = 25f
+        /** The space bar is wide, so a tap at one place on it is less likely; and a letter lost is worse than a space. */
+        private const val SPACE_MARGIN = 2f
         /** Within this fraction of a key's width from a side, near the key beside it. */
         private const val EDGE_SIDE = 0.3f
 

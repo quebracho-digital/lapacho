@@ -135,6 +135,7 @@ class TapZones {
     fun read(
         profile: String, word: String, landed: KeyBox, x: Float, y: Float, boxes: List<KeyBox>, overSpace: Boolean,
         isPrefix: (String) -> Boolean, knows: (String) -> Boolean, prior: LetterPrior? = null,
+        spaceOver: (String, Char) -> Float = { _, _ -> 0f },
     ): Char {
         if (abs(landed.dx(x)) <= CENTRE && abs(landed.dy(y)) <= CENTRE) return landed.key
         val off = HashMap<Char, Pair<Float, Float>>()
@@ -176,7 +177,7 @@ class TapZones {
         return meantKey(
             word, key.key,
             (key.dx(x) + 0.5f - from) / (to - from), (key.dy(y) + 0.5f - top) / (bottom - top),
-            l?.key, r?.key, spaceBelow, isPrefix, knows,
+            l?.key, r?.key, spaceBelow, isPrefix, knows, spaceOver,
         )
     }
 
