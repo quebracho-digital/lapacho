@@ -427,7 +427,7 @@ What to work on, in order. The sections below hold the detail.
   `docs/ARQUITECTURA_MOBILE_ANDROID.md` §6, decisions in `docs/DECISIONS.md`.
   Done: `lapacho-predict` (prefix completion over a word list, accent- and
   case-insensitive), exposed as `WordPredictor` through the uniffi bridge,
-  bundled Spanish dictionary (49 525 words, `assets/dict/es.txt`, MIT) and the
+  bundled Spanish dictionary (49 526 words, `assets/dict/es.txt`, MIT) and the
   suggestion strip in the IME, which takes over the paste strip while a word
   is being typed. Pending, in order:
   - [x] **Spell correction** (`0.1.24`) — `Predictor::correct`: optimal

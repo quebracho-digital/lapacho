@@ -157,10 +157,11 @@ a password field the whole strip stays out of the way, as always. Languages you
 import bring words, not phrases ([format](DICTIONARIES.md#phrases)).
 
 **It only learns what you hand it.** The dictionary is the one that came with
-the app — 49 525 Spanish words ordered by how common they are — and it is the
+the app — 49 526 Spanish words ordered by how common they are — and it is the
 same for everybody. Nothing you type is recorded, counted or kept: suggestions
-are looked up and forgotten. The one exception is a word you deliberately
-teach it, below.
+are looked up and forgotten. There are two exceptions, both yours to choose: a
+word you deliberately teach it, and *Learn my taps*, off by default, which
+counts where your taps land on each key. Both are below.
 
 ## Dictation
 
@@ -314,16 +315,19 @@ Lapacho never stores a password, and never shows one:
 - **Pasting one.** While a secret is on the clipboard, the strip shows
   **🔑 ••••••** first. Tapping it pastes what is on the clipboard at that
   moment. It is not saved and never shown.
-- **Password and PIN fields, and incognito tabs.** The strip hides the
-  history ("🔒 campo privado: historial oculto") and nothing is captured. If
-  something is on the clipboard, the 🔑 ••••••  chip is still there, so a
-  copied password can go into a password field. The key you touch is always the
-  key that gets typed: nothing corrects or learns there. A tap right on the line
-  between two keys types nothing: the keys it was between, two or more, light up in
-  red for a moment and the strip says so, with two short ticks if vibration is on, so tap again. All of this goes on after
-  "show password". In web pages, and in apps that draw all their fields as one, the
-  next field you go to can be taken for the same one: private, refusals included,
-  until the keyboard closes.
+- **Password and PIN fields, and incognito tabs.** The strip hides the history
+  ("🔒 campo privado: historial oculto") and nothing is captured. If something is
+  on the clipboard, the 🔑 •••••• chip is still there, so a copied password can
+  go into a password field. The key you touch is always the key that gets typed:
+  nothing corrects or learns there.
+- **A doubtful tap in a password or PIN.** Right on the line between keys it
+  types nothing: the keys it was between, two to four, light up in red for a
+  moment and the strip says so, with two short ticks if vibration is on. Tap
+  again.
+- **After "show password"** all of this goes on. In web pages, and in some apps,
+  the next field you go to can be taken for the same one. Then it hides the
+  history and gives no suggestions, and after a password it also refuses taps
+  between keys, until the keyboard closes.
 - **A secret stored anyway** — saved on purpose with SAVE in the app, or
   captured by a version before 0.1.7, which had no classifier — is shown as
   🔑 •••••• with a short id. **CLEAR HISTORY** removes it.
@@ -371,11 +375,11 @@ second, shorter than Android's usual long press — and they appear above it;
 tap the one you want. A long press never types on its own. The row goes away
 if you touch anywhere else, or by itself after 5 seconds.
 
-**KEY PRESS** in the app says whether keys vibrate (on at first) and sound (off at
-first), whatever the phone's touch sounds setting is. Vibration also needs the
-phone's own touch vibration on: Android drops it otherwise, and the app says so. With the phone in silent or
-vibrate mode they never sound. Every key sounds the same, so the sound gives
-nothing away.
+**KEY PRESS** in the app says whether keys vibrate (on at first) and sound (off
+at first), whatever the phone's touch sounds setting is. Vibration also needs
+the phone's own touch vibration on: Android drops it otherwise, and the app says
+so. With the phone in silent or vibrate mode they never sound. Every key sounds
+the same, so the sound gives nothing away.
 
 ## Skins
 
@@ -426,7 +430,8 @@ thumbnail come out black.
 
 - No internet permission: nothing can leave the phone.
 - History encrypted at rest (AES-256-GCM, key in the Android Keystore).
-- Excluded from Google backup.
+- Excluded from Google backup, and from the copy Android makes when you move to a
+  new phone.
 - The text you type is never recorded; only copied clips are. Suggestions are
   looked up in a fixed dictionary and nothing about them is stored — except
   the words you explicitly teach it, which the app lists and can forget.

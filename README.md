@@ -165,31 +165,33 @@ fields and incognito tabs the history is hidden.
 
 The keyboard itself is deliberately small: QWERTY with a ñ key while Spanish is
 in use, accents, `@` and `¿ ? ¡ !` on long press, keys in three heights (46, 50
-or 54 dp) and with three gaps between them (4, 8 or 12 dp), a numbers/symbols layer —
-opened by itself in numeric fields (amounts, PINs, phone numbers, dates), kept
-while you type in it, back to the letters in the next text field —
-every emoji, with a search in Spanish or English — **swipe typing** (draw a
-word across the letters; the runners-up wait in the strip), and no autocorrect
-that rewrites a word behind your back. From the second letter of a
-word the strip offers up to three completions from a bundled dictionary
-(`lapacho-predict` over 49 525 Spanish words, accent- and case-insensitive),
-and gives the clips back when the word ends. When nothing completes the
-word, it offers **corrections** instead (`graicas` → gracias, `thnaks` →
-thanks) — offered in the strip, applied only if tapped. A suggestion comes
-with its space, and a `, . ? ! : ;` typed right after takes that space's place
-(`hola, ` rather than `hola ,`). Other languages and custom word
-lists are imported from a file and **mixed** with Spanish when they type on
-the same keys; one with its own letter rows (Hebrew) is a second layout, and
-a 🌐 key appears to switch ([`docs/DICTIONARIES.md`](docs/DICTIONARIES.md)).
+or 54 dp) and with three gaps between them (4, 8 or 12 dp), a numbers/symbols
+layer — opened by itself in numeric fields (amounts, PINs, phone numbers,
+dates), kept while you type in it, back to the letters in the next text field —
+every emoji, with a search in Spanish or English — **swipe typing** (draw a word
+across the letters; the runners-up wait in the strip), and no autocorrect that
+rewrites a word behind your back. From the second letter of a word the strip
+offers up to three completions from a bundled dictionary (`lapacho-predict` over
+49 526 Spanish words, accent- and case-insensitive), and gives the clips back
+when the word ends. When nothing completes the word, it offers **corrections**
+instead (`graicas` → gracias, `thnaks` → thanks) — offered in the strip, applied
+only if tapped. A suggestion comes with its space, and a `, . ? ! : ;` typed
+right after takes that space's place (`hola, ` rather than `hola ,`). Other
+languages and custom word lists are imported from a file and **mixed** with
+Spanish when they type on the same keys; one with its own letter rows (Hebrew)
+is a second layout, and a 🌐 key appears to switch
+([`docs/DICTIONARIES.md`](docs/DICTIONARIES.md)).
 
 **A tap near an edge is read, not guessed blindly.** If no word can follow with
 the key touched, it counts as the neighbour or the space bar that fits. What is
 already typed is never changed. On the line between two keys the commoner letter
-wins. *Learn my taps*, off by default, fits the borders to your own fingers.
-The drawn keys never move, the middle of a key is always that key, and password
-fields get none of this: there, a tap on the line between two keys is refused. ↵ searches, sends or goes on, as the field asks. Vibration and sound have a
-switch each. A tap a little over the top row types its key: a gap
-keeps it from pasting the clip above. What each decision rests on: [`docs/DECISIONS.md`](docs/DECISIONS.md#how-a-tap-is-read-and-the-evidence).
+wins. *Learn my taps*, off by default, fits the borders to your own fingers. The
+drawn keys never move, the middle of a key is always that key, and password
+fields get none of this: there, a tap on the line between keys types nothing and
+lights the keys it was between. ↵ searches, sends or goes on, as the field asks.
+Vibration and sound have a switch each. A tap a little over the top row types
+its key: a gap keeps it from pasting the clip above. What each decision rests
+on: [`docs/DECISIONS.md`](docs/DECISIONS.md#how-a-tap-is-read-and-the-evidence).
 
 **Importing a dictionary on the phone.** Download the `.dict` file from the
 [release](https://github.com/quebracho-digital/lapacho/releases) with the

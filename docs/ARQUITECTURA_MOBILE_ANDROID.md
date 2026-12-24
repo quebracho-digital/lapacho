@@ -620,7 +620,7 @@ Sync is **cross-shell**: not “Android-only”. Scheduling:
 > **Status 2026-09-22 — partly built, and one goal below was superseded.**
 > Shipped in `0.1.14`: `lapacho-predict` (prefix completion, accent- and
 > case-insensitive), `WordPredictor` in the bridge, a bundled Spanish
-> dictionary (`app/src/main/assets/dict/es.txt`, 49 525 words) and the
+> dictionary (`app/src/main/assets/dict/es.txt`, 49 526 words) and the
 > suggestion strip in the IME, which takes the paste strip over while a word
 > is being typed. `0.1.16` adds explicit learning: the `lexicon` table (DB
 > v2), the long press that offers it, and the list in the companion. `0.1.20`

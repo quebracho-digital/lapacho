@@ -27,12 +27,14 @@ app and the keyboard (IME), which capture and paste the clipboard.
   and corrections only as chips in the strip (`predictor.correct` when nothing
   completes the word), never applied on space.
 - **Suggestions, but no user model.** `crates/lapacho-predict` completes the
-  word being typed out of `app/src/main/assets/dict/es.txt` (49 525 words with
+  word being typed out of `app/src/main/assets/dict/es.txt` (49 526 words with
   frequencies, MIT, see `NOTICE-es.txt` beside it), reached through
   `WordPredictor` in the uniffi bridge. The dictionary is fixed: nothing typed
-  is stored, counted or modelled. Learning is the one exception and it is
-  explicit — a long press on the word offers a chip, one word per press, into
-  the `lexicon` table, listed and reversible in the companion. Why it works
+  is stored, counted or modelled, with two exceptions, both explicit. A long
+  press on the word offers a chip, one word per press, into the `lexicon`
+  table, listed and reversible in the companion. And *Learn my taps*
+  (`ime/TapZones.kt`), off by default, keeps counts and average offsets per key
+  in `files/tap-zones`, never text. Why it works
   this way: `docs/DECISIONS.md`. Other dictionaries are imported by the
   companion (`importDictionary` in `Predict.kt`) into `files/dict/<lang>.txt`
   and mixed with the bundled one; the IME notices a change by the directory
