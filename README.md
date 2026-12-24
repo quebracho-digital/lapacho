@@ -10,6 +10,21 @@ content before it reaches the UI: credentials and secrets are never shown in
 plain text, and the original content is only released when you explicitly paste
 it back.
 
+- **A keyboard that fits your fingers** (Android). Choose the height of the keys
+  and the gap between them. If you let it, it measures for 7 days where your
+  finger lands and moves the invisible borders to match, without keeping what you type.
+- **Extensible with plugins** that transform what you copied. Search and replace
+  is built in. On Android a plugin that needs the network or the microphone is an
+  app of its own: *Lapacho Terms* has your AI server analyse terms and conditions,
+  and *Lapacho Voice* takes dictation on the phone. There, a masked clip is never offered to
+  a plugin. On the desktop a plugin can be any command, and it gets the clip in full.
+- **Passwords and keys you copy are recognized and masked** on screen.
+- **Your clips stay on your device.** The Android app and its keyboard have no
+  internet permission. Sync between devices is not in any app yet.
+- **Several languages.** Spanish and English come with the keyboard; six more,
+  or your own word list, are imported from a file.
+- **On your phone and your computer:** Android, Linux, Windows and macOS.
+
 Part of the **Quebracho Digital** ecosystem. Replaces the prototypes
 `quebracho-client` and `RustyBoard`.
 
