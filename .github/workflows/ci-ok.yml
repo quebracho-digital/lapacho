@@ -8,6 +8,14 @@ name: CI ok
 on:
   pull_request:
 
+# A push cancels the builds of the commit before it, and this check would
+# report them as failed, by mail too. That commit no longer matters: stop its
+# check as well. The new one starts over, and a build cancelled in any other
+# way still fails here.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   checks: read
 
