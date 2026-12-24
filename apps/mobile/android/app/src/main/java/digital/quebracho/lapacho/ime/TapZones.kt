@@ -115,6 +115,10 @@ class TapZones {
         return all.meanX() * trust to all.meanY() * trust
     }
 
+    /** How much [key]'s own taps are believed, 0 to 1. */
+    private fun trust(profile: String, key: Char): Float =
+        keys["$profile ${name(key)}"]?.n?.takeIf { it >= MIN_TAPS }?.let { it / (it + MIN_TAPS.toFloat()) } ?: 0f
+
     /**
      * Which key a tap at [x], [y] on [landed] meant: the key whose learned
      * zone holds it, then [meantKey] on where in that zone it is. A moved
@@ -122,12 +126,14 @@ class TapZones {
      */
     fun read(
         profile: String, word: String, landed: KeyBox, x: Float, y: Float, boxes: List<KeyBox>, overSpace: Boolean,
-        isPrefix: (String) -> Boolean, knows: (String) -> Boolean,
+        isPrefix: (String) -> Boolean, knows: (String) -> Boolean, prior: LetterPrior? = null,
     ): Char {
         val off = HashMap<Char, Pair<Float, Float>>()
         fun offsetOf(key: Char) = off.getOrPut(key) { offset(profile, key) }
-        fun sideBorder(a: KeyBox, b: KeyBox) = cap((offsetOf(a.key).first + offsetOf(b.key).first) / 2)
-        fun rowBorder(a: Char, b: Char) = cap((offsetOf(a).second + offsetOf(b).second) / 2)
+        // The language's push fades as the user's own taps take over.
+        fun push(a: Char, b: Char) = prior?.let { it.border(a, b) * (1 - minOf(trust(profile, a), trust(profile, b))) } ?: 0f
+        fun sideBorder(a: KeyBox, b: KeyBox) = cap((offsetOf(a.key).first + offsetOf(b.key).first) / 2 + push(a.key, b.key))
+        fun rowBorder(a: Char, b: Char) = cap((offsetOf(a).second + offsetOf(b).second) / 2 + push(a, b))
         val tops = boxes.map { it.top }.distinct().sorted()
         fun across(from: KeyBox, step: Int): KeyBox? =
             tops.getOrNull(tops.indexOf(from.top) + step)?.let { top -> boxes.firstOrNull { it.top == top && x >= it.left && x < it.left + it.width } }

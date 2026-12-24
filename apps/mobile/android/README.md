@@ -37,6 +37,9 @@ app and the keyboard (IME), which capture and paste the clipboard.
   companion (`importDictionary` in `Predict.kt`) into `files/dict/<lang>.txt`
   and mixed with the bundled one; the IME notices a change by the directory
   listing on its next show. Format: `docs/DICTIONARIES.md`.
+- **Letter frequency, per language.** `ime/LetterPrior.kt` pushes the border
+  between two keys towards the rarer one, from `assets/letters/<lang>.txt`
+  (made by `tools/letter_freq.py`). It fades as the user's own taps take over.
 - **Tap zones, opt-in.** `ime/TapZones.kt` reads a tap against borders moved by
   the user's own offsets, learned only while the learning mode is on
   (`TapLearning.kt`: one plain file, `files/tap-zones`, per-key counts and

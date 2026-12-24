@@ -235,6 +235,12 @@ fun loadPhrases(context: Context, dicts: List<InstalledDict>): PhraseBook =
         runCatching { context.assets.open("phrases/${d.header.lang}.txt").bufferedReader().use { it.readText() } }.getOrNull()
     })
 
+/** The letter frequencies of the languages in [dicts], from `letters/<lang>.txt`; the bundled languages have one. */
+fun loadLetters(context: Context, dicts: List<InstalledDict>): List<String> =
+    dicts.mapNotNull { d ->
+        runCatching { context.assets.open("letters/${d.header.lang}.txt").bufferedReader().use { it.readText() } }.getOrNull()
+    }
+
 /**
  * Long-press alternates from every active dictionary's header, on top of
  * [base] (what the keyboard offers in any language). A key's characters are

@@ -4,6 +4,15 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — a doubtful tap goes to the commoner letter (`0.1.57`)
+
+Between two keys there is a strip, up to an eighth of a key wide, where a tap
+could be either. It now goes to the letter Spanish and English use more, until
+*Learn my taps* knows better. The rest of each key does not change, the drawn
+keys do not move, and letters under 1 % (w, k, x, q, z, j, ñ) lose nothing. In
+simulated typing, misses drop by 5 to 9 %. Off in private fields, addresses and
+emails.
+
 ### Keyboard — it can learn where your taps land (`0.1.57`)
 
 **Learn my taps**, in the app: off by default, on for 7 days after a screen

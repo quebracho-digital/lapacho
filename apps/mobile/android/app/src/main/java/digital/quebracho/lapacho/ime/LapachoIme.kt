@@ -70,6 +70,7 @@ import digital.quebracho.lapacho.TapLearning
 import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.Sensitivity
 import digital.quebracho.lapacho.isSecret
+import digital.quebracho.lapacho.loadLetters
 import digital.quebracho.lapacho.loadPhrases
 import digital.quebracho.lapacho.loadPredictor
 import uniffi.lapacho_mobile_bridge.PhraseBook
@@ -130,6 +131,10 @@ class LapachoIme : InputMethodService() {
     // The default phrases of a layout's languages, built like [predictors]
     // but never touched by learning: they are the same for everyone.
     private val phraseBooks = HashMap<Int, PhraseBook>()
+    // The letter frequencies of a layout's languages; holds null for a layout without any.
+    private val letterPriors = HashMap<Int, LetterPrior?>()
+    // Whether the field on screen holds prose; see [LetterPrior.fits].
+    private var prose = false
     private var lexicon: List<String> = emptyList()
     // Which imported dictionaries the layouts, predictors and [longPress]
     // were built from; null until the first show, so that one always builds them.
@@ -280,6 +285,7 @@ class LapachoIme : InputMethodService() {
         // after a Force Stop of either process, this must still show the
         // last items the companion saved.
         privateField = info != null && isPrivateField(info.inputType, info.imeOptions)
+        prose = info != null && LetterPrior.fits(info.inputType)
         loadTaps()
         // A dictionary imported or removed in the companion since the last
         // show: new words, and possibly new keys to hold. Before the layer
@@ -289,6 +295,7 @@ class LapachoIme : InputMethodService() {
             dictSig = sig
             predictors.clear()
             phraseBooks.clear()
+            letterPriors.clear()
             keyLayouts = layouts(installedDictionaries(this)) { it.header }
             // The same rows may have moved, or gone: start from the first.
             layoutIndex = 0
@@ -1329,6 +1336,7 @@ class LapachoIme : InputMethodService() {
         val y = landed.top + tapAt.second * landed.height
         val meant = if (guess?.refuses(word, key[0]) == true) key[0] else taps.zones.read(
             profile(), word, landed, x, y, boxes, overSpace, isPrefix = ::isPrefix, knows = predictor::knows,
+            prior = if (prose) letterPrior() else null,
         )
         if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()), shifted(key))
         if (meant == ' ') {
@@ -1342,6 +1350,13 @@ class LapachoIme : InputMethodService() {
         if (learning()) tapWord.typed(meant, x, y, boxes)
         type(shifted(meant.toString()))
         settleGuess(finished = false)
+    }
+
+    private fun letterPrior(): LetterPrior? {
+        if (layoutIndex !in letterPriors) {
+            letterPriors[layoutIndex] = LetterPrior.of(loadLetters(this, keyLayouts[layoutIndex].second))
+        }
+        return letterPriors[layoutIndex]
     }
 
     /** Every letter key on screen; see [TapZones]. */
