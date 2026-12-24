@@ -1,46 +1,13 @@
 package digital.quebracho.lapacho.ime
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** "blockchain" with a low c: the keyboard read the c as a space after "block". */
 class TapGuessTest {
-    // "haines" is why "hain" alone does not give the guess away before the word ends.
-    private val words = setOf("block", "chain", "haines", "hola", "bien", "buen", "como")
-    private val isPrefix = { p: String -> words.any { it.startsWith(p) } }
-    private val knows = { w: String -> w in words }
-    private val space = TapGuess(word = "block", landed = 'c', typed = " ", literal = "c")
-
-    private fun joined(guess: TapGuess, before: String, finished: Boolean) = guess.joined(before, finished, isPrefix, knows)
-
-    @Test fun theLetterComesBackWhenTheNextWordOnlyMakesSenseWithIt() {
-        assertNull(joined(space, "the block hain", finished = false))
-        assertEquals("chain", joined(space, "the block hain", finished = true))
-    }
-
-    @Test fun itComesBackMidWordOnceNothingElseFits() {
-        assertEquals("chai", TapGuess("block", 'c', " ", "c").joined("block hai", false, { it.startsWith("cha") }, knows))
-    }
-
-    @Test fun aSpaceThatWasRightStays() {
-        val hola = TapGuess("hola", 'b', " ", "b")
-        for (typed in listOf("b", "bi", "bie", "bien")) assertNull(joined(hola, "hola $typed", finished = false))
-        assertNull(joined(hola, "hola bien", finished = true))
-        // Unknown either way: a name is left as it was typed.
-        assertNull(joined(hola, "hola xyz", finished = false))
-        assertNull(joined(hola, "hola xyz", finished = true))
-    }
-
-    @Test fun textThatChangedMeanwhileIsNotTouched() {
-        assertNull(joined(space, "something hain", finished = true))
-        assertNull(joined(space, "block  hain", finished = true))
-        assertNull(joined(space, "block ", finished = true))
-        // A letter read as its neighbour is not a word break: nothing to join.
-        assertNull(joined(TapGuess("c", 'p', "o", "p"), "co hain", finished = true))
-    }
+    private val space = TapGuess(word = "block", landed = 'c', typed = " ")
 
     @Test fun deletingTheGuessMakesTheSameTapLiteral() {
         assertFalse(space.refuses("block", 'c'))
@@ -49,7 +16,7 @@ class TapGuessTest {
         assertFalse(space.refuses("block", 'v'))
         assertFalse(space.refuses("blocks", 'c'))
 
-        val neighbour = TapGuess("c", 'p', "o", "p")
+        val neighbour = TapGuess("c", 'p', "o")
         neighbour.onDelete("c")
         assertFalse(neighbour.refuses("c", 'p'))
         neighbour.onDelete("Co")
@@ -61,18 +28,14 @@ class TapGuessTest {
         assertFalse(space.refuses("block", 'c'))
     }
 
-    /** The guess was deleted and the user pressed the space bar: that space is theirs. */
-    @Test fun aSpaceTypedAfterDeletingTheGuessStays() {
-        space.onDelete("the block ")
-        assertNull(joined(space, "the block hain", finished = true))
-        assertTrue(space.isOver("the block"))
-    }
-
-    /** Settled with the word after it, so it cannot touch the same words later on. */
-    @Test fun aGuessIsOverWhenTheWordAfterItEnds() {
-        assertFalse(space.isOver("the block")) // just made: its own space is being typed
-        assertTrue(space.isOver("the block xyz"))
-        assertTrue(space.isOver("the block "))
-        assertTrue(TapGuess("c", 'p', "o", "p").isOver("co"))
+    /** With the lists in the app, a low c after "block" is a letter; after a word nothing continues, a space. */
+    @Test fun aLowCAfterBlockIsTheLetter() {
+        val words = listOf("es", "en").flatMap { File("src/main/assets/dict/$it.txt").readLines() }
+            .filter { !it.startsWith("#") }.map { it.substringBefore(' ') }.toSet()
+        fun low(word: String) = LapachoIme.meantKey(
+            word, 'c', 0.5f, 0.99f, 'x', 'v', true, isPrefix = { p -> words.any { it.startsWith(p) } }, knows = { it in words },
+        )
+        assertEquals('c', low("block"))
+        assertEquals(' ', low("blocks"))
     }
 }

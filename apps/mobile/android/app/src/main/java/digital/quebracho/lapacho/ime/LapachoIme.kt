@@ -157,7 +157,7 @@ class LapachoIme : InputMethodService() {
     private var tapAt = 0.5f to 0.5f
     // Pixels between the paste strip and the top row's keys; see [STRIP_GAP_DP].
     private var stripGap = 0
-    // The last tap read as another key, until it is settled; see [TapGuess].
+    // The last tap read as another key; see [TapGuess].
     private var guess: TapGuess? = null
     // The learning mode, see [TapStore]: what it knows, read on every show,
     // and what this keyboard has added since, not written yet. The word being
@@ -335,8 +335,8 @@ class LapachoIme : InputMethodService() {
         // `restarting` on the same field: resetting there threw the user
         // back to the letters after every digit typed on the numbers layer.
         if (!restarting || privateField) {
-            // Also when the same field turns private: a guess from before must
-            // not be settled in a password.
+            // Also when the same field turns private: nothing about the
+            // text from before stays around in a password.
             guess = null
             tapWord.clear()
         }
@@ -761,7 +761,6 @@ class LapachoIme : InputMethodService() {
         if (!searching) {
             // Anything but a letter ends the word.
             if (text.singleOrNull()?.isLetter() != true) {
-                settleGuess(finished = true)
                 // An emoji is more than one: any symbol will do for it.
                 learnWord(text.singleOrNull() ?: '#')
             }
@@ -821,7 +820,6 @@ class LapachoIme : InputMethodService() {
         val pool = searchPool
         if (pool == null) {
             autoSpace = false
-            settleGuess(finished = true)
             learnWord('\n')
             val action = enterAction
             if (action == null) commitText("\n") else currentInputConnection?.performEditorAction(action)
@@ -1406,7 +1404,7 @@ class LapachoIme : InputMethodService() {
             profile(), word, landed, x, y, boxes, overSpace, isPrefix = ::isPrefix, knows = predictor::knows,
             prior = if (prose) letterPrior() else null,
         )
-        if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()), shifted(key))
+        if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()))
         if (meant == ' ') {
             output(" ")
             // From the space bar's centre, a row below.
@@ -1418,7 +1416,6 @@ class LapachoIme : InputMethodService() {
             tapWord.typed(meant, x, y, boxes)
         }
         type(shifted(meant.toString()))
-        settleGuess(finished = false)
     }
 
     private fun letterPrior(): LetterPrior? {
@@ -1445,30 +1442,6 @@ class LapachoIme : InputMethodService() {
     }
 
     private fun isPrefix(s: String): Boolean = predictor.let { it.knows(s) || it.suggest(s, 1u).isNotEmpty() }
-
-    /**
-     * Takes a guessed space back once what follows says it was a letter:
-     * "block hain" becomes "blockchain". It only ever undoes the keyboard's
-     * own guess, never a space the user typed.
-     */
-    private fun settleGuess(finished: Boolean) {
-        val pending = guess ?: return
-        val ic = currentInputConnection ?: return
-        val before = ic.getTextBeforeCursor(2 * WORD_LOOKBEHIND, 0)?.toString() ?: return
-        val whole = pending.joined(before, finished, ::isPrefix, predictor::knows)
-        if (whole == null) {
-            if (finished && pending.isOver(before)) guess = null
-            return
-        }
-        guess = null
-        // Its letters are part of another word now.
-        leaveWord()
-        ic.beginBatchEdit()
-        // The word as typed is [whole] without its letter; the space makes up for it.
-        ic.deleteSurroundingText(whole.length, 0)
-        commitText(whole)
-        ic.endBatchEdit()
-    }
 
     private fun type(key: String) {
         output(key)

@@ -244,7 +244,7 @@ each key; they show the code does what it should, not how much a person gains.
 | **A wrong letter hit within 0.15 of its key's centre is not a slip** | The audit's simulation: with v for b counted as slips, 10 misspelt words in 70 moved that border by 11 % of a key for a typist who never missed. Our test: `aWrongLetterHitInItsCentreIsNotAMiss` |
 | **A correction is at most two letters, all on neighbouring keys, into a known word** | Our assumption, not verified: it is there to tell a slip from a change of mind. It cannot tell them apart when the new word is one neighbouring key away |
 | **The commoner letter wins the strip between two keys** | No source for frequency without context. Our simulation, below |
-| **A space guessed inside "blockchain" is taken back** | Our tests: `TapGuessTest`, and the word typed on an emulator with a low c, before and after deleting the guess |
+| **A space already typed is never removed; "blockchain" is in the Spanish dictionary instead** | We tried taking a guessed space back when the letters after it only made sense joined. It mended "blockchain", but "el ombu" could turn into "elcombu". The maintainer: "el remedio es peor que la enfermedad". Our test: `aLowCAfterBlockIsTheLetter`, with the lists in the app. The word went into the Spanish list only: the English one is published by hash, and a change would make copies already downloaded show as custom |
 | **No typed letters in the log** | Our test: `LogPrivacyTest` failed on `0.1.56`'s two logged letters and passes without them; while typing on an emulator, the log held only counts and timings |
 
 **Letter frequency.** The maintainer asked for keys sized by how much each

@@ -28,8 +28,6 @@ line break. A field of several lines keeps its line breaks.
 - *Learn my taps* cut a password typed in an ordinary field at its digits and
   symbols and counted the pieces that were words. A word now counts only with
   three letters or more, on its own between spaces and normal punctuation.
-- A guess of a space is forgotten once it is deleted or the next word ends:
-  before, it could take back a space you typed yourself.
 - A wrong letter hit in the middle of its key is a spelling mistake, not a slip,
   and no longer moves a border.
 - Nothing of Lapacho is copied when moving to a new phone.
@@ -86,12 +84,11 @@ was typed. See `docs/DECISIONS.md`.
 
 ### Keyboard — "blockchain" keeps its C (`0.1.57`)
 
-A low tap on c after a finished word is read as the space bar, so "blockchain"
-came out as "block hain": the dictionary has no "blockchain" to say otherwise.
-When what follows only makes sense with the letter ("hain" is no word, "chain"
-is), the keyboard now takes its space back and joins the word. And deleting a
-wrong guess settles it: the same tap again types the key that was touched.
-Both apply only to the keyboard's own guess, never to a space you typed.
+A low tap on c after "block" was read as the space bar, because no word in the
+dictionaries went on from there. "blockchain" is now in the Spanish one, which is
+part of the app. The keyboard never removes a space that is already typed. If it
+reads a tap wrong, delete what it typed: the same tap again types the key you
+touched.
 
 In a password or private field, a key is now always itself: the word-based
 reading of a tap is off there.

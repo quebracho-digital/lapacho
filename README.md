@@ -183,9 +183,8 @@ the same keys; one with its own letter rows (Hebrew) is a second layout, and
 a 🌐 key appears to switch ([`docs/DICTIONARIES.md`](docs/DICTIONARIES.md)).
 
 **A tap near an edge is read, not guessed blindly.** If no word can follow with
-the key touched, it counts as the neighbour or the space bar that fits, and the
-keyboard takes that back when the rest of the word proves it wrong
-(`block hain` → `blockchain`). On the line between two keys the commoner letter
+the key touched, it counts as the neighbour or the space bar that fits. What is
+already typed is never changed. On the line between two keys the commoner letter
 wins. *Learn my taps*, off by default, fits the borders to your own fingers.
 The drawn keys never move, the middle of a key is always that key, and password
 fields get none of this: there, a tap on the line between two keys is refused. ↵ searches, sends or goes on, as the field asks. Vibration and sound have a
