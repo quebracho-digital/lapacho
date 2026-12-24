@@ -4,6 +4,15 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — more room between the keys (`0.1.57`)
+
+Keys are now drawn 8 dp apart instead of 4, and ↔ in the `⋯` row steps
+4 → 8 → 12. Only the drawing changes: the keyboard is as tall as before, and a
+tap in the gap still types the key it is nearest to.
+
+Changing the key height no longer leaves the bottom row under the system's
+navigation bar until the keyboard is closed.
+
 ### Keyboard — in a password, a tap between two keys types nothing (`0.1.57`)
 
 Behind the dots you cannot see a wrong letter. In password and PIN fields a tap

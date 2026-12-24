@@ -165,7 +165,7 @@ fields and incognito tabs the history is hidden.
 
 The keyboard itself is deliberately small: QWERTY with a ñ key while Spanish is
 in use, accents, `@` and `¿ ? ¡ !` on long press, keys in three heights (46, 50
-or 54 dp), a numbers/symbols layer —
+or 54 dp) and with three gaps between them (4, 8 or 12 dp), a numbers/symbols layer —
 opened by itself in numeric fields (amounts, PINs, phone numbers, dates), kept
 while you type in it, back to the letters in the next text field —
 every emoji, with a search in Spanish or English — **swipe typing** (draw a

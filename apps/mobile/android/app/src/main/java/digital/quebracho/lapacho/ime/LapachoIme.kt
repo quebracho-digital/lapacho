@@ -152,6 +152,8 @@ class LapachoIme : InputMethodService() {
     private var layoutIndex = 0
     // One of [KEY_HEIGHTS], chosen from the ⋯ panel; read on every build of the view.
     private var keyHeightDp = KEY_HEIGHTS[1]
+    // One of [KEY_GAPS], the same way.
+    private var keyGapDp = KEY_GAPS[1]
     // Where on its key the last press landed, as fractions of its width and
     // height; see [meantKey].
     private var tapAt = 0.5f to 0.5f
@@ -239,6 +241,7 @@ class LapachoIme : InputMethodService() {
         accentColor = skin?.accent?.toInt() ?: SHIFT_LOCKED_COLOR
         swipeColor = skin?.accent?.let { (it.toInt() and 0xFFFFFF) or (SWIPE_COLOR and 0xFF000000.toInt()) } ?: SWIPE_COLOR
         keyHeightDp = repo.getPreference(KEY_HEIGHT_KEY)?.toFloatOrNull() ?: KEY_HEIGHTS[1]
+        keyGapDp = repo.getPreference(KEY_GAP_KEY)?.toFloatOrNull() ?: KEY_GAPS[1]
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bgColor)
@@ -284,6 +287,12 @@ class LapachoIme : InputMethodService() {
             v.setPadding(0, 0, 0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom)
             insets
         }
+        // Android sends them once, to the first view: one built later, by ↕ or
+        // a new skin, has to ask.
+        root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = ViewCompat.requestApplyInsets(v)
+            override fun onViewDetachedFromWindow(v: View) {}
+        })
 
         val coldStartMs = (System.nanoTime() - createdAtNanos) / 1_000_000
         Log.i(TAG, "cold start to input view: ${coldStartMs}ms")
@@ -871,6 +880,7 @@ class LapachoIme : InputMethodService() {
         alternates: String? = null,
         color: Int = keyColor,
         gap: Int = 0,
+        between: Float = keyGapDp,
         onClick: () -> Unit,
     ): TextView =
         TextView(this).apply {
@@ -881,8 +891,9 @@ class LapachoIme : InputMethodService() {
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, KEY_TEXT_DP)
             // The gap between keys is drawn, not a margin: a margin is a strip
             // no key owns, and a fast tap that landed there typed nothing.
-            // [gap], the same way, is over the key and part of it.
-            val m = dp(2f).toInt()
+            // [gap], the same way, is over the key and part of it. A wider
+            // gap [between] keys makes the drawn key smaller, never its cell.
+            val m = dp(between / 2).toInt()
             background = RippleDrawable(
                 ColorStateList.valueOf(Color.GRAY),
                 InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(6f) }, m, m + gap, m, m),
@@ -891,7 +902,7 @@ class LapachoIme : InputMethodService() {
             isClickable = true
             // Centres the letter on the key as drawn.
             setPadding(0, gap, 0, 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp).toInt() + 2 * m + gap, weight)
+            layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp).toInt() + 2 * dp(KEY_GAPS[0] / 2).toInt() + gap, weight)
             if (alternates == null) {
                 pressable(this, onClick)
                 return@apply
@@ -1054,6 +1065,7 @@ class LapachoIme : InputMethodService() {
             if (keyLayouts.size > 1) add("🌐" to ::nextLayout)
             if (!privateField && voiceIntent().resolveActivity(packageManager) != null) add("🎤" to ::dictate)
             add("↕" to ::nextKeyHeight)
+            add("↔" to ::nextKeyGap)
         },
     )
 
@@ -1075,8 +1087,17 @@ class LapachoIme : InputMethodService() {
 
     /** ↕: the next key height, round, kept for every app and redrawn now. */
     private fun nextKeyHeight() {
-        keyHeightDp = KEY_HEIGHTS.getOrElse(KEY_HEIGHTS.indexOf(keyHeightDp) + 1) { KEY_HEIGHTS[0] }
-        repo.setPreference(KEY_HEIGHT_KEY, keyHeightDp.toString())
+        repo.setPreference(KEY_HEIGHT_KEY, nextStep(KEY_HEIGHTS, keyHeightDp).toString())
+        redrawKeys()
+    }
+
+    /** ↔: the next gap between the drawn keys, the same way. */
+    private fun nextKeyGap() {
+        repo.setPreference(KEY_GAP_KEY, nextStep(KEY_GAPS, keyGapDp).toString())
+        redrawKeys()
+    }
+
+    private fun redrawKeys() {
         setInputView(onCreateInputView())
         // The new toggle says "?123" whatever layer is on screen, and the new strip is empty.
         setLayer(layer)
@@ -1089,7 +1110,7 @@ class LapachoIme : InputMethodService() {
         popupNear(anchor, -dp(2 * keyHeightDp + 12f).toInt()) { row, popup ->
             for ((label, action) in keys) {
                 row.addView(
-                    keyButton(label, 1f) { popup.dismiss(); action() }.apply {
+                    keyButton(label, 1f, between = KEY_GAPS[0]) { popup.dismiss(); action() }.apply {
                         // Weighted widths collapse to 0 inside a WRAP_CONTENT parent.
                         layoutParams = LinearLayout.LayoutParams(dp(44f).toInt(), dp(keyHeightDp).toInt())
                     },
@@ -1786,7 +1807,7 @@ class LapachoIme : InputMethodService() {
         /** Two words of context and the space after them. */
         private const val PHRASE_LOOKBEHIND = 64
         private const val LABEL_MAX = 24
-        private const val KEY_TEXT_DP = 20f
+        const val KEY_TEXT_DP = 20f
         /**
          * Between the paste strip and the keys under it. A tap that lands high
          * types the key below, where it used to paste a whole clip: a wrong
@@ -1796,6 +1817,14 @@ class LapachoIme : InputMethodService() {
         /** Compact, normal, large: what ↕ in the ⋯ panel steps through. */
         val KEY_HEIGHTS = listOf(46f, 50f, 54f)
         private const val KEY_HEIGHT_KEY = "key_height_dp"
+        /**
+         * Small, medium, large: what ↔ steps through. Drawn only: the touch
+         * area is the whole cell with any of them.
+         */
+        val KEY_GAPS = listOf(4f, 8f, 12f)
+        private const val KEY_GAP_KEY = "key_gap_dp"
+        /** The one after [now], round. */
+        fun nextStep(steps: List<Float>, now: Float): Float = steps[(steps.indexOf(now) + 1) % steps.size]
         private const val KEY_COLOR = 0xFF3C3C3C.toInt()
         private const val SHIFT_ONCE_COLOR = 0xFF5A5A5A.toInt()
         private const val SHIFT_LOCKED_COLOR = 0xFF2E7D32.toInt()
