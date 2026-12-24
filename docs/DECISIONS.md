@@ -166,6 +166,126 @@ the same for everyone — see `docs/DICTIONARIES.md#phrases`. The half that
 learns is *not* adopted; a way to have it without the objection above is
 proposed in [Learning mode](#learning-mode--a-keyboard-that-learns-only-while-it-is-red-proposed).
 
+**Since then (2026-12-24).** The maintainer adopted a mode that learns *where*
+taps land, not what they say: see the next entry. A model of words is still
+rejected.
+
+---
+
+## Learning where taps land (adopted)
+
+|  |  |
+|---|---|
+| **Adopted** | 2026-12-24, by the maintainer, for `0.1.57` |
+| **Rejected on the way** | The camera or a sensor for the eye's angle; drawn keys that change size; logging taps to analyse later |
+
+**Why.** Bigger keys, a wider space bar, undo and reading a tap by its word did
+not stop the maintainer from missing the same keys. The misses are steady, so
+they can be measured.
+
+**What it is.** The angle the eye sees a key at, and the roll of a thumb, are a
+constant offset between the key and its taps. Averaging the taps gives it;
+no camera needed. The border between two keys then goes to the midpoint of
+their learned centres, within a quarter of a key. The drawing never moves:
+a key that visibly shifts undoes what the fingers know.
+
+**Why this is not the model rejected above.** What is stored is, per key and per
+pair of keys confused, a count and four sums. Addition does not keep order, so
+two texts with the same letters, tapped alike, leave the same file byte for
+byte; a test checks that. Taps wait in memory until the word ends and is one the
+dictionary or the taught words have, with three letters or more and standing on
+its own, with a space after it. An audit found why that last part matters: digits
+and symbols cut a password into pieces, and the pieces of about half of random
+ones were short words. Now such a password typed in an ordinary field leaves
+nothing. One made of plain words with spaces between them cannot be told from a
+sentence, and leaves its letter counts.
+The last word waits until the next one starts, in case the user goes back to
+correct it; then the two are compared, letter by letter, and both are dropped.
+The file is written at least 50 taps at a time, because two copies a word apart
+would give that word's letters.
+
+**What it does reveal**, and the screen that turns it on says so: how often each
+letter was typed while the mode was on. That is why it is off by default, asks,
+shows a bar no skin can hide, ends after 7 days, and can be read in full and
+deleted.
+
+**Evidence so far:** a simulated typist with five biased keys, 6 000 dictionary
+words: misreads on those keys go from 2 492 to 356 of 16 952 taps; on the
+others, from 49 to 112, under 2 % of any key's taps. No real hand yet.
+
+**When to reopen.** If it does not help the maintainer's own typing after a
+week, take it out: it costs a weaker promise.
+
+---
+
+## How a tap is read, and the evidence
+
+Every decision here says what it rests on: a published source, a test of ours,
+or nothing. The simulations use an invented typist, with taps scattered around
+each key; they show the code does what it should, not how much a person gains.
+
+| Decision | Evidence |
+|---|---|
+| **The middle of a key is always that key** (borders move by a quarter of a key at most) | Published: resizing targets by a language model with a protected centre cut keystroke errors by 6 to 17 % against fixed keys on four test sets; without it, errors were 10 % *worse* on two of them. Nine participants, a model that uses context [1]. It backs the rule, not our numbers. The quarter of a key is our assumption, not verified |
+| **Within 0.15 of a key from its centre, nothing is read into a tap** | The rule, as above [1]. Our test: `theCentreOfAKeyIsAlwaysThatKey` failed before it, with extreme learned offsets (a tap near the centre of w typed q). The 0.15 is our assumption, not verified; adding it cost the simulated typist almost nothing (355 → 361 misses) |
+| **In a private field the drawn key is what gets typed** | The maintainer's worry: a letter changed behind the dots is one nobody can see. Passwords, visible and web ones, numeric PINs, and fields that ask for no learning. Our tests: `PrivateFieldTest`, and taps on an emulator |
+| **"Show password" stays private** | Our test: `PrivateFieldTest`. Android only says that a field restarted. We take it for the same one if its view has an id, or if there is text on either side of the cursor. That apps report it so is our assumption, not verified on real ones. In web pages, and apps that draw all their fields in one view, the next field can be taken for the password until the keyboard closes: we prefer that error to the opposite one. A password typed into an ordinary field cannot be told apart |
+| **A 10 dp gap under the paste strip, whose taps are the key's below** | The maintainer's choice, over an "undo paste" button and a zone that grows while typing. Reproduced on an emulator: a tap 17 px over the top row pasted a clip, and with the gap it types the letter. If taps scatter around the key's centre as in our simulations, those that reach the strip go from 0.6 to 0.03 % (steady hand) and from 3.2 to 0.6 % (loose). The 10 dp is our assumption, not verified; [3] saw touches land low, not high, so the maintainer's hand may differ |
+| **↵ follows the field, except in several lines** | Android's own contract: `imeOptions` names the action and `IME_FLAG_NO_ENTER_ACTION` refuses it. Our tests: `EnterActionTest`, and a search run from an emulator. In a field of several lines we keep the line break even if it names an action: losing a paragraph is worse than one more tap |
+| **Own switches for vibration and sound; vibration on, sound off** | The maintainer reported that neither worked. On an emulator, Android drops an app's key vibration when the phone's touch vibration is off (`ignored_for_settings`), so the app says it instead of posing as another kind of vibration to get past it. The defaults are our assumption, not verified |
+| **In a password or a PIN, a tap within 0.03 of a key from the next one types nothing, and the keys it was between light up** | The maintainer asked for it: "si no esta seguro, que no acepte ninguna tecla?". Our simulation of taps on a middle key: refused 0.8 / 2.1 / 6.3 % (very steady, steady, loose hand), wrong keys down from 0.65 to 0.36, 2.5 to 1.6 and 12.4 to 9.4 %. It was 0.05 first; the audit found that a refusal nobody notices leaves the password wrong more often than no strip at all, so we narrowed it and added a sign that does not depend on vibration. Which keys light up can be seen by someone looking on; a normal tap lights its key too, so it shows no more than typing does. They are never logged or stored. The width is our assumption, not verified |
+| **8 dp drawn between keys, up to 12; the touch area does not shrink** | The maintainer makes far fewer mistakes on Microsoft's keyboard, with a wider gap between keys: one person's experience, and the two keyboards differ in more than that. Nothing published for touchscreens that we know of. On computer keyboards, 25 people typed more accurately with 5 mm between keys than with 1 mm (Barr et al., "Mind the Gap, Part 3", Human Factors 57(7), 2015; [abstract](https://stacks.cdc.gov/view/cdc/216432) only): keys you feel, so not evidence for a phone. The three values are our assumption, not verified |
+| **The drawn keys never move** | Published: of two self-adjusting keyboards, the one that kept a stable rectangular layout was significantly faster than no adaptation [2]. We read the abstract only, and it is about ten fingers on a large touchscreen, not a phone |
+| **Taps land off centre, and correcting it helps** | Published: in a game with 72 945 installations, people touched 1.4 to 2.2 mm below the keys' centre on the phones reported; a correction fitted to the data gave a 7.7 % lower error rate [3] |
+| **The eye's angle shows up as an offset, no camera needed** | Published: people aim with what they see of the finger's top while the screen senses its underside, a parallax error [4]. That a per-key average is enough to correct it on a phone is our assumption, not verified on a person |
+| **An offset per user, learned from their taps** | Published: Gboard did it with 7 groups of keys and at most the last 800 taps, for "small-but-significant" gains; in Spanish (Spain), +0.63 % speed and 0.75 % fewer modified words [5]. Part of that comes from another setting tuned at the same time. Our simulated typist: 2 492 misses → 356 on five biased keys, 49 → 112 on the rest. Expect the small number, not ours |
+| **One offset per key, not per group** | Our assumption, not verified. Gboard groups keys so that few taps do not overfit; we wait for 30 taps on a key and trust them gradually instead |
+| **7 days, 30 taps, a miss counts three times** | Our assumption, not verified |
+| **Learn from the whole corrected word, keep neither word** | The maintainer's idea; keeping the pairs of words, as first put, was turned down because a password can be among them. Our simulation: a typist who only corrects finished words goes from 2 492 misses to 344, and to 409 if the words are not compared; one who corrects at once, to 356 and 422. `aCorrectionLeavesNoWordBehind` and `aCorrectedPasswordTeachesNothing` check what stays |
+| **A wrong letter hit within 0.15 of its key's centre is not a slip** | The audit's simulation: with v for b counted as slips, 10 misspelt words in 70 moved that border by 11 % of a key for a typist who never missed. Our test: `aWrongLetterHitInItsCentreIsNotAMiss` |
+| **A correction is at most two letters, all on neighbouring keys, into a known word** | Our assumption, not verified: it is there to tell a slip from a change of mind. It cannot tell them apart when the new word is one neighbouring key away |
+| **The commoner letter wins the strip between two keys** | No source for frequency without context. Our simulation, below |
+| **A space already typed is never removed; "blockchain" is in the Spanish dictionary instead** | We tried taking a guessed space back when the letters after it only made sense joined. It mended "blockchain", but "el ombu" could turn into "elcombu". The maintainer: "el remedio es peor que la enfermedad". Our test: `aLowCAfterBlockIsTheLetter`, with the lists in the app. The word went into the Spanish list only: the English one is published by hash, and a change would make copies already downloaded show as custom |
+| **No typed letters in the log** | Our test: `LogPrivacyTest` failed on `0.1.56`'s two logged letters and passes without them; while typing on an emulator, the log held only counts and timings |
+
+**Letter frequency.** The maintainer asked for keys sized by how much each
+letter is used, taken from each language's usual figures. It applies to the
+invisible border only. The plain version did not pass our own bar: in the same
+simulation, English w went from 43 misses to 107. So a letter under 1 % of the
+languages in use neither gains nor loses.
+
+| 20 000 words, by real use | Misses before | After | |
+|---|---|---|---|
+| Spanish, steady hand (scatter 0.2 of a key) | 1 188 | 1 082 | −9 % |
+| Spanish, loose hand (0.27) | 6 144 | 5 834 | −5 % |
+| English, steady | 1 249 | 1 143 | −8 % |
+| English, loose | 6 141 | 5 804 | −5 % |
+
+w, k, x, q, z, j and ñ: the same misses in all four. The price is paid by letters
+in the middle, such as f and y: up to 3.8 more misses per hundred taps
+with a loose hand. `LetterPriorTest` keeps these limits.
+
+*Where the figures come from.* 1 200 articles per language, evenly spaced over
+Wikimedia's plain-text dump of 2023-11-01 (CC BY-SA 3.0 and GFDL; 3.3 million
+letters in Spanish, 5.4 in English). `tools/letter_freq.py wikipedia es 12`, or
+`en 12`, makes the table again; only the counts are in the repo. á counts as a,
+and so on, because the same key types it; ñ is its own.
+Cross-checked with public-domain novels from Project Gutenberg (*Don Quijote*
+2000, *La Regenta* 17073, *Fortunata y Jacinta* 17013; *Moby Dick* 2701, *Pride and
+Prejudice* 1342, *Middlemarch* 145): most letters agree within a point. The
+gaps over a point are Spanish i (7.6 % against 6.0 %), a (12.1 against 13.3) and
+q (0.5 against 1.6), and English h (4.4 against 6.5) and c (3.6 against 2.4). Wikipedia won for its modern vocabulary; it is
+poorer in dialogue than a chat, and we have not measured what that costs.
+
+**Not done:** the likelihood of the next letter from the ones already typed. It is
+what [1] measured and should help more; it is planned for a later version.
+
+[1] Gunawardana, Paek, Meek, [Usability Guided Key-Target Resizing for Soft Keyboards](https://microsoft.com/en-us/research/wp-content/uploads/2016/02/paper-final.pdf), IUI 2010.
+[2] Findlater, Wobbrock, [Personalized Input: Improving Ten-Finger Touchscreen Typing through Automatic Adaptation](https://doi.org/10.1145/2207676.2208520), CHI 2012.
+[3] Henze, Rukzio, Boll, [Observational and Experimental Investigation of Typing Behaviour using Virtual Keyboards on Mobile Devices](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/1-hci/hci-paper/2012/2012-henze_observational.pdf), CHI 2012.
+[4] Holz, Baudisch, [Understanding Touch](https://siplab.org/projects/Understanding_Touch), CHI 2011.
+[5] Sivek, Riley, [Spatial Model Personalization in Gboard](https://arxiv.org/pdf/2209.11311), MobileHCI 2022.
+
 ---
 
 ## Learning mode — a keyboard that learns only while it is red (proposed)

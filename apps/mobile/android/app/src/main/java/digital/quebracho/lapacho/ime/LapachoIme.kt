@@ -13,6 +13,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
@@ -29,9 +30,7 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
-import android.view.SoundEffectConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -44,6 +43,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
 import kotlin.math.hypot
 import digital.quebracho.lapacho.EXTRA_IS_SENSITIVE
 import digital.quebracho.lapacho.Emoji
@@ -65,9 +65,14 @@ import digital.quebracho.lapacho.layouts
 import digital.quebracho.lapacho.isMasked
 import digital.quebracho.lapacho.ClipboardItem
 import digital.quebracho.lapacho.HISTORY_MAX
+import digital.quebracho.lapacho.FeedbackPrefs
 import digital.quebracho.lapacho.History
+import digital.quebracho.lapacho.KeyFeedback
+import digital.quebracho.lapacho.TapLearning
+import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.Sensitivity
 import digital.quebracho.lapacho.isSecret
+import digital.quebracho.lapacho.loadLetters
 import digital.quebracho.lapacho.loadPhrases
 import digital.quebracho.lapacho.loadPredictor
 import uniffi.lapacho_mobile_bridge.PhraseBook
@@ -105,6 +110,12 @@ class LapachoIme : InputMethodService() {
     private var shift = Shift.OFF
     private var lastShiftTapMs = 0L
     private var privateField = false
+    // A password or a PIN: a tap between two keys types nothing; see [betweenKeys].
+    private var passwordField = false
+    // Until when the keyboard shows that a tap was refused.
+    private var rejectedUntil = 0L
+    // The keys it was between, lit meanwhile. Only on screen: never logged or kept.
+    private var inDoubt = emptyList<View>()
     private var secretOnClipboard = false
     // Search mode: non-null while searching. The keys edit [query] instead of
     // the field, and the strip shows what in this pool matches it.
@@ -128,6 +139,13 @@ class LapachoIme : InputMethodService() {
     // The default phrases of a layout's languages, built like [predictors]
     // but never touched by learning: they are the same for everyone.
     private val phraseBooks = HashMap<Int, PhraseBook>()
+    // The letter frequencies of a layout's languages; holds null for a layout without any.
+    private val letterPriors = HashMap<Int, LetterPrior?>()
+    // What ↵ does in the field on screen, null for a line break; see [enterAction].
+    private var enterAction: Int? = null
+    private lateinit var enterKey: TextView
+    // Whether the field on screen holds prose; see [LetterPrior.fits].
+    private var prose = false
     private var lexicon: List<String> = emptyList()
     // Which imported dictionaries the layouts, predictors and [longPress]
     // were built from; null until the first show, so that one always builds them.
@@ -140,9 +158,26 @@ class LapachoIme : InputMethodService() {
     private var layoutIndex = 0
     // One of [KEY_HEIGHTS], chosen from the ⋯ panel; read on every build of the view.
     private var keyHeightDp = KEY_HEIGHTS[1]
+    // One of [KEY_GAPS], the same way.
+    private var keyGapDp = KEY_GAPS[1]
     // Where on its key the last press landed, as fractions of its width and
     // height; see [meantKey].
     private var tapAt = 0.5f to 0.5f
+    // Pixels between the paste strip and the top row's keys; see [STRIP_GAP_DP].
+    private var stripGap = 0
+    // The last tap read as another key; see [TapGuess].
+    private var guess: TapGuess? = null
+    // The learning mode, see [TapStore]: what it knows, read on every show,
+    // and what this keyboard has added since, not written yet. The word being
+    // typed is only ever in [tapWord].
+    private lateinit var tapStore: TapStore
+    private lateinit var feedback: KeyFeedback
+    private var taps = TapLearning()
+    private var learned = TapZones()
+    private val tapWord = TapWord()
+    // The keyboard's shape when the word in [tapWord] was typed; see [profile].
+    private var tapProfile = ""
+    private lateinit var learningBar: TextView
     // Long-press alternates: [BASE_LONG_PRESS] plus what the dictionaries
     // of the layout on screen add (ñ comes from Spanish's).
     private var longPress: Map<String, String> = BASE_LONG_PRESS
@@ -171,6 +206,8 @@ class LapachoIme : InputMethodService() {
     // Redraws each key of the current layer for the current shift and dead
     // key, in place; see [relabel].
     private val relabels = mutableListOf<() -> Unit>()
+    // The letters, digits and symbols in the rows: not ⇧, not ⌫.
+    private val characterKeys = HashSet<View>()
     private var createdAtNanos: Long = 0
     private var lastCapturedId: String? = null
     private lateinit var strings: Resources
@@ -181,6 +218,8 @@ class LapachoIme : InputMethodService() {
         // Same DB the companion writes to (app-private storage, shared by
         // both processes under this app's UID) — no IPC needed to read it.
         repo = History(applicationContext)
+        tapStore = TapStore(filesDir)
+        feedback = KeyFeedback(this)
     }
 
     /**
@@ -208,6 +247,7 @@ class LapachoIme : InputMethodService() {
         accentColor = skin?.accent?.toInt() ?: SHIFT_LOCKED_COLOR
         swipeColor = skin?.accent?.let { (it.toInt() and 0xFFFFFF) or (SWIPE_COLOR and 0xFF000000.toInt()) } ?: SWIPE_COLOR
         keyHeightDp = repo.getPreference(KEY_HEIGHT_KEY)?.toFloatOrNull() ?: KEY_HEIGHTS[1]
+        keyGapDp = repo.getPreference(KEY_GAP_KEY)?.toFloatOrNull() ?: KEY_GAPS[1]
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bgColor)
@@ -217,6 +257,22 @@ class LapachoIme : InputMethodService() {
             )
         }
 
+        // Not one of the skin's blocks: no skin can hide that the mode is on.
+        learningBar = TextView(this).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, LEARNING_TEXT_DP)
+            setOnClickListener {
+                startActivity(
+                    Intent(this@LapachoIme, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(MainActivity.EXTRA_TAPS, true),
+                )
+            }
+        }
+        root.addView(learningBar)
+        showLearning()
         pasteStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         keyRows = swipeRows()
         // Every block is built, so the code that updates one never checks;
@@ -226,7 +282,10 @@ class LapachoIme : InputMethodService() {
             "keys" to keyRows,
             "actions" to buildActionRow(),
         )
-        for (name in skin?.keyboard ?: listOf("strip", "keys", "actions")) root.addView(blocks.getValue(name))
+        val order = skin?.keyboard ?: listOf("strip", "keys", "actions")
+        for (name in order) root.addView(blocks.getValue(name))
+        val stripOverKeys = "strip" in order && order.indexOf("keys") == order.indexOf("strip") + 1
+        stripGap = if (stripOverKeys) dp(STRIP_GAP_DP).toInt() else 0
         applyLayout()
         // Targeting API 35 draws edge-to-edge: without this the navigation
         // bar's buttons land on top of the bottom key row.
@@ -234,6 +293,12 @@ class LapachoIme : InputMethodService() {
             v.setPadding(0, 0, 0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom)
             insets
         }
+        // Android sends them once, to the first view: one built later, by ↕ or
+        // a new skin, has to ask.
+        root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = ViewCompat.requestApplyInsets(v)
+            override fun onViewDetachedFromWindow(v: View) {}
+        })
 
         val coldStartMs = (System.nanoTime() - createdAtNanos) / 1_000_000
         Log.i(TAG, "cold start to input view: ${coldStartMs}ms")
@@ -245,12 +310,21 @@ class LapachoIme : InputMethodService() {
         // A skin imported or removed in the companion since the view was built.
         if (skinSignature(this) != skinSig) setInputView(onCreateInputView())
         autoSpace = false
+        feedback.prefs = FeedbackPrefs.read(repo::getPreference)
         // Re-read top-N every time the keyboard becomes visible (docs §4.4:
         // "load from storage when the IME/app becomes active", not on every
         // keystroke). This is also the read half of the P0 exit criterion:
         // after a Force Stop of either process, this must still show the
         // last items the companion saved.
-        privateField = info != null && isPrivateField(info.inputType, info.imeOptions)
+        // Asked only of a field that was private: it is a call to the app.
+        val sameField = info != null && privateField &&
+            staysPrivate(privateField, restarting, sameView = info.fieldId > 0, hasText = hasText(info))
+        privateField = info != null && (sameField || isPrivateField(info.inputType, info.imeOptions))
+        enterAction = info?.let { enterAction(it.inputType, it.imeOptions) }
+        showEnter()
+        prose = info != null && LetterPrior.fits(info.inputType)
+        passwordField = info != null && (sameField && passwordField || isPasswordField(info.inputType))
+        loadTaps()
         // A dictionary imported or removed in the companion since the last
         // show: new words, and possibly new keys to hold. Before the layer
         // is drawn below, so the hints are the new ones.
@@ -259,6 +333,7 @@ class LapachoIme : InputMethodService() {
             dictSig = sig
             predictors.clear()
             phraseBooks.clear()
+            letterPriors.clear()
             keyLayouts = layouts(installedDictionaries(this)) { it.header }
             // The same rows may have moved, or gone: start from the first.
             layoutIndex = 0
@@ -275,6 +350,12 @@ class LapachoIme : InputMethodService() {
         // search box that re-queries), and Android reports that as
         // `restarting` on the same field: resetting there threw the user
         // back to the letters after every digit typed on the numbers layer.
+        if (!restarting || privateField) {
+            // Also when the same field turns private: nothing about the
+            // text from before stays around in a password.
+            guess = null
+            tapWord.clear()
+        }
         if (!restarting) {
             shift = Shift.OFF
             if (::layerToggle.isInitialized) setLayer(initialLayer(info?.inputType ?: 0))
@@ -299,12 +380,77 @@ class LapachoIme : InputMethodService() {
         refreshStrip()
     }
 
+    /** Whether the field has text on either side of the cursor; an app that does not answer counts as yes. */
+    private fun hasText(info: EditorInfo): Boolean {
+        if (info.initialSelStart > 0 || info.initialSelEnd > 0) return true
+        val ic = currentInputConnection ?: return true
+        return ic.getTextBeforeCursor(1, 0)?.isEmpty() != true || ic.getTextAfterCursor(1, 0)?.isEmpty() != true
+    }
+
     override fun onFinishInputView(finishingInput: Boolean) {
         // Don't keep decrypted items around once the keyboard is gone.
         searchPool = null
         emojiSearch = false
         clips = emptyList()
+        saveTaps()
         super.onFinishInputView(finishingInput)
+    }
+
+    /** The learning mode as the app left it: turned on, paused, deleted, or over. */
+    private fun loadTaps() {
+        // Learning is a help: a full disk must not take the keyboard down.
+        val now = runCatching { tapStore.load() }.getOrElse { e ->
+            Log.w(TAG, "could not read the tap zones", e)
+            TapLearning()
+        }
+        // Another week, or none: what was learned in the last one is not its.
+        if (now.until != taps.until) learned = TapZones()
+        taps = now
+        showLearning()
+    }
+
+    /**
+     * Written when the keyboard goes away, and only [SAVE_TAPS] taps at a
+     * time: two copies of the file a word apart would spell its letters.
+     */
+    private fun saveTaps() {
+        leaveWord()
+        if (learned.count() < SAVE_TAPS) return
+        runCatching { tapStore.merge(taps.until, learned) }.onFailure { e ->
+            Log.w(TAG, "could not save the tap zones", e)
+        }
+        learned = TapZones()
+    }
+
+    private fun learning() = taps.learnsIn(privateField, System.currentTimeMillis())
+
+    /** The bar over the keyboard while the mode runs; it says so too when a private field or the user pauses it. */
+    private fun showLearning() {
+        val running = taps.isRunning(System.currentTimeMillis())
+        learningBar.visibility = if (running) View.VISIBLE else View.GONE
+        val on = learning()
+        learningBar.text = strings.getString(if (on) R.string.taps_bar_on else R.string.taps_bar_paused)
+        learningBar.setBackgroundColor(if (on) LEARNING_COLOR else KEY_COLOR)
+    }
+
+    /** The word before the cursor just ended: its taps count if it is a word the keyboard knows. */
+    private fun learnWord(next: Char) {
+        if (!learning()) return tapWord.clear()
+        tapProfile = profile()
+        tapWord.finished(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty(), next, predictor::knows)
+    }
+
+    /** No going back into the last word: what it teaches counts, and the rest is forgotten. */
+    private fun leaveWord() {
+        guess = null
+        learned.add(tapProfile, tapWord.settle())
+        tapWord.clear()
+    }
+
+    /** The keyboard's shape: how the phone is held, and its letter rows. */
+    private fun profile(): String {
+        val side = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return (if (side) "L:" else "P:") + letterRows().joinToString("/") { it.joinToString("") }
     }
 
     private class Clip(val text: String, val sensitivity: Sensitivity)
@@ -372,9 +518,60 @@ class LapachoIme : InputMethodService() {
         pasteStrip.postDelayed(stripRefresh, STRIP_DEBOUNCE_MS)
     }
 
+    /**
+     * A refused tap has to be seen: vibration can be off, and a letter
+     * missing behind the dots cannot. The keys it was between light up, and
+     * the strip says why, for [REJECTED_MS] or until the next key is typed.
+     */
+    private fun showRejected(): Boolean {
+        val left = rejectedUntil - SystemClock.uptimeMillis()
+        val show = passwordField && left > 0
+        if (show) {
+            pasteStrip.addView(pasteButton(strings.getString(R.string.tap_rejected)) {})
+            pasteStrip.postDelayed(stripRefresh, left)
+        } else if (inDoubt.isNotEmpty()) {
+            inDoubt.forEach { paint(it, keyColor) }
+            inDoubt = emptyList()
+            // ⇧ has colours of its own.
+            relabel()
+        }
+        return show
+    }
+
+    /** The tap at [x], [y] of [key] was refused: light every key it was between. */
+    private fun reject(key: View, x: Float, y: Float) {
+        feedback.rejected()
+        rejectedUntil = 0
+        showRejected() // the ones of a refusal just before go out
+        val root = learningBar.parent as ViewGroup
+        val at = Rect()
+        val views = (0 until keyRows.childCount).map { keyRows.getChildAt(it) to gapOver(it) } + (enterKey.parent as View to 0)
+        val keys = views.flatMap { (row, gap) ->
+            (row as? ViewGroup)?.children?.filter { it.isShown }?.map { k ->
+                at.set(0, 0, k.width, k.height)
+                root.offsetDescendantRectToMyCoords(k, at)
+                k to KeyBox(' ', at.left.toFloat(), at.top.toFloat() + gap, at.width().toFloat(), at.height().toFloat() - gap, gap.toFloat())
+            }?.toList().orEmpty()
+        }
+        val landed = keys.first { it.first === key }.second
+        inDoubt = inDoubt(landed.left + x, landed.top - landed.above + y, landed, keys.map { it.second }).map { keys[it].first }
+        inDoubt.forEach { paint(it, LEARNING_COLOR, dp(2f).toInt()) }
+        rejectedUntil = SystemClock.uptimeMillis() + REJECTED_MS
+        refreshStrip()
+    }
+
+    /** [border]: in the colour of the letters, which every skin keeps apart from its keys. */
+    private fun paint(key: View, color: Int, border: Int = 0) {
+        (((key.background as RippleDrawable).getDrawable(0) as InsetDrawable).drawable as GradientDrawable).apply {
+            setColor(color)
+            setStroke(border, textColor)
+        }
+    }
+
     private fun refreshStrip() {
         pasteStrip.removeCallbacks(stripRefresh)
         pasteStrip.removeAllViews()
+        if (showRejected()) return
         // Learning is otherwise invisible: the word stays where it was and the
         // strip goes back to the clips, so the only way to tell it worked was
         // to type the word's first letters again — and the word itself is
@@ -414,6 +611,7 @@ class LapachoIme : InputMethodService() {
 
     /** Types [phrase] and a space, and offers what comes after it in turn. */
     private fun commitPhrase(phrase: String) {
+        leaveWord()
         commitText("$phrase ")
         autoSpace = true
         refreshStrip()
@@ -512,7 +710,13 @@ class LapachoIme : InputMethodService() {
 
     /** Replaces the word being typed with [word], plus the space after it. */
     private fun commitSuggestion(word: String) {
-        val typed = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
+        val before = currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty()
+        val typed = currentWord(before)
+        guess = null
+        if (learning()) {
+            tapProfile = profile()
+            tapWord.replaced(before, word, predictor::knows)
+        }
         currentInputConnection?.deleteSurroundingText(typed.length, 0)
         commitText("$word ")
         autoSpace = true
@@ -629,6 +833,11 @@ class LapachoIme : InputMethodService() {
     /** Where every key's text goes: the search query while searching, else the field. */
     private fun output(text: String) {
         if (!searching) {
+            // Anything but a letter ends the word.
+            if (text.singleOrNull()?.isLetter() != true) {
+                // An emoji is more than one: any symbol will do for it.
+                learnWord(text.singleOrNull() ?: '#')
+            }
             val swap = autoSpace && text in CLOSING_MARKS &&
                 currentInputConnection?.getTextBeforeCursor(1, 0) == " "
             if (swap) currentInputConnection?.deleteSurroundingText(1, 0)
@@ -645,6 +854,11 @@ class LapachoIme : InputMethodService() {
     private fun backspace() {
         if (!searching) {
             autoSpace = false
+            if (guess != null || learning()) {
+                val before = currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty()
+                guess?.onDelete(before)
+                if (learning()) tapWord.deleted(before.lastOrNull())
+            }
             currentInputConnection?.deleteSurroundingText(1, 0)
             refreshStripSoon()
             return
@@ -658,7 +872,11 @@ class LapachoIme : InputMethodService() {
         if (!searching) {
             autoSpace = false
             val ic = currentInputConnection ?: return
-            ic.deleteSurroundingText(wordDeleteLength(ic.getTextBeforeCursor(WORD_LOOKBEHIND, 0) ?: ""), 0)
+            val before = ic.getTextBeforeCursor(WORD_LOOKBEHIND, 0) ?: ""
+            val length = wordDeleteLength(before)
+            guess = null
+            if (learning()) before.takeLast(length).reversed().forEach { tapWord.deleted(it) }
+            ic.deleteSurroundingText(length, 0)
             refreshStrip()
             return
         }
@@ -666,7 +884,7 @@ class LapachoIme : InputMethodService() {
         refreshStrip()
     }
 
-    /** Enter: a new line, or while searching, paste the first match. */
+    /** Enter: what the field asks for (search, send…), else a new line; while searching our own clips, paste the first match. */
     private fun enter() {
         if (emojiSearch) {
             if (query.isNotBlank()) searchEmoji(emoji, query, 1).firstOrNull()?.let { commitText(it.glyph) }
@@ -676,7 +894,9 @@ class LapachoIme : InputMethodService() {
         val pool = searchPool
         if (pool == null) {
             autoSpace = false
-            commitText("\n")
+            learnWord('\n')
+            val action = enterAction
+            if (action == null) commitText("\n") else currentInputConnection?.performEditorAction(action)
             refreshStrip()
             return
         }
@@ -688,6 +908,7 @@ class LapachoIme : InputMethodService() {
         // Paste = commit the RAW content, intact — same rule as desktop's
         // copy_item: masking is a display-only concern, never applied to
         // what actually gets typed.
+        leaveWord()
         repo.raw(item)?.let(::commitText)
     }
 
@@ -705,7 +926,9 @@ class LapachoIme : InputMethodService() {
         Button(this).apply {
             text = label
             isAllCaps = false
-            setOnClickListener { flushPendingTap(); keyFeedback(it); onClick() }
+            // The sound is ours to play, or not: see [KeyFeedback].
+            isSoundEffectsEnabled = false
+            setOnClickListener { flushPendingTap(); feedback.press(); onClick() }
         }
 
     /**
@@ -721,6 +944,8 @@ class LapachoIme : InputMethodService() {
         weight: Float,
         alternates: String? = null,
         color: Int = keyColor,
+        gap: Int = 0,
+        between: Float = keyGapDp,
         onClick: () -> Unit,
     ): TextView =
         TextView(this).apply {
@@ -731,14 +956,18 @@ class LapachoIme : InputMethodService() {
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, KEY_TEXT_DP)
             // The gap between keys is drawn, not a margin: a margin is a strip
             // no key owns, and a fast tap that landed there typed nothing.
-            val m = dp(2f).toInt()
+            // [gap], the same way, is over the key and part of it. A wider
+            // gap [between] keys makes the drawn key smaller, never its cell.
+            val m = dp(between / 2).toInt()
             background = RippleDrawable(
                 ColorStateList.valueOf(Color.GRAY),
-                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(6f) }, m),
+                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(6f) }, m, m + gap, m, m),
                 null,
             )
             isClickable = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp).toInt() + 2 * m, weight)
+            // Centres the letter on the key as drawn.
+            setPadding(0, gap, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp).toInt() + 2 * dp(KEY_GAPS[0] / 2).toInt() + gap, weight)
             if (alternates == null) {
                 pressable(this, onClick)
                 return@apply
@@ -766,12 +995,20 @@ class LapachoIme : InputMethodService() {
                 // pointer-down, not a down.
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     flushPendingTap()
+                    if (passwordField && fallsBetween(v, event.getX(event.actionIndex), event.getY(event.actionIndex))) {
+                        reject(v, event.getX(event.actionIndex), event.getY(event.actionIndex))
+                        return@setOnTouchListener true
+                    }
+                    if (rejectedUntil > 0) {
+                        // Not at once: a key typed in the same burst must not hide it.
+                        rejectedUntil = minOf(rejectedUntil, SystemClock.uptimeMillis() + REJECTED_MIN_MS)
+                        refreshStripSoon()
+                    }
                     // After the flush: a rolled key before this one reads its own.
                     tapAt = event.getX(event.actionIndex) / v.width to event.getY(event.actionIndex) / v.height
                     v.drawableHotspotChanged(event.x, event.y)
                     v.isPressed = true
-                    keyFeedback(v)
-                    v.playSoundEffect(SoundEffectConstants.CLICK)
+                    feedback.press()
                     pendingTap = onTap
                     lastKeyDownAt = event.eventTime
                     onDown()
@@ -787,6 +1024,16 @@ class LapachoIme : InputMethodService() {
             true
         }
         key.setOnClickListener { onTap() }
+    }
+
+    /** Whether a touch on [key], a letter, digit or symbol of the rows, is too close to the next key to tell. */
+    private fun fallsBetween(key: View, x: Float, y: Float): Boolean {
+        val row = key.parent as? ViewGroup ?: return false
+        val r = keyRows.indexOfChild(row)
+        if (r < 0 || key !in characterKeys) return false
+        val k = row.indexOfChild(key)
+        val gap = gapOver(r)
+        return betweenKeys(x / key.width, (y - gap) / (key.height - gap), left = k > 0, right = k < row.childCount - 1, above = r > 0)
     }
 
     private fun flushPendingTap() {
@@ -812,7 +1059,7 @@ class LapachoIme : InputMethodService() {
         val open = Runnable {
             // The hold is the press: the release types nothing.
             pendingTap = null
-            keyFeedback(key)
+            feedback.buzz()
             onHold()
         }
         pressable(
@@ -843,7 +1090,7 @@ class LapachoIme : InputMethodService() {
         again = Runnable {
             // Repeating is the press: the release deletes nothing more.
             pendingTap = null
-            keyFeedback(key)
+            feedback.buzz()
             onRepeat()
             key.postDelayed(again, REPEAT_EVERY_MS)
         }
@@ -887,6 +1134,7 @@ class LapachoIme : InputMethodService() {
             if (keyLayouts.size > 1) add("🌐" to ::nextLayout)
             if (!privateField && voiceIntent().resolveActivity(packageManager) != null) add("🎤" to ::dictate)
             add("↕" to ::nextKeyHeight)
+            add("↔" to ::nextKeyGap)
         },
     )
 
@@ -908,8 +1156,17 @@ class LapachoIme : InputMethodService() {
 
     /** ↕: the next key height, round, kept for every app and redrawn now. */
     private fun nextKeyHeight() {
-        keyHeightDp = KEY_HEIGHTS.getOrElse(KEY_HEIGHTS.indexOf(keyHeightDp) + 1) { KEY_HEIGHTS[0] }
-        repo.setPreference(KEY_HEIGHT_KEY, keyHeightDp.toString())
+        repo.setPreference(KEY_HEIGHT_KEY, nextStep(KEY_HEIGHTS, keyHeightDp).toString())
+        redrawKeys()
+    }
+
+    /** ↔: the next gap between the drawn keys, the same way. */
+    private fun nextKeyGap() {
+        repo.setPreference(KEY_GAP_KEY, nextStep(KEY_GAPS, keyGapDp).toString())
+        redrawKeys()
+    }
+
+    private fun redrawKeys() {
         setInputView(onCreateInputView())
         // The new toggle says "?123" whatever layer is on screen, and the new strip is empty.
         setLayer(layer)
@@ -918,10 +1175,11 @@ class LapachoIme : InputMethodService() {
 
     /** A row of [keys] floating above [anchor]; a pick runs and closes it. */
     private fun popupKeys(anchor: View, keys: List<Pair<String, () -> Unit>>) {
-        popupNear(anchor, -(anchor.height + dp(keyHeightDp + 8f)).toInt()) { row, popup ->
+        // Over the key as drawn: the top row's views reach higher than that.
+        popupNear(anchor, -dp(2 * keyHeightDp + 12f).toInt()) { row, popup ->
             for ((label, action) in keys) {
                 row.addView(
-                    keyButton(label, 1f) { popup.dismiss(); action() }.apply {
+                    keyButton(label, 1f, between = KEY_GAPS[0]) { popup.dismiss(); action() }.apply {
                         // Weighted widths collapse to 0 inside a WRAP_CONTENT parent.
                         layoutParams = LinearLayout.LayoutParams(dp(44f).toInt(), dp(keyHeightDp).toInt())
                     },
@@ -969,16 +1227,6 @@ class LapachoIme : InputMethodService() {
         return text
     }
 
-    /**
-     * Vibration on every key and chip, following the system's own touch /
-     * keyboard vibration setting (no setting of ours). The click sound needs
-     * nothing: performClick() already plays it when the system's "touch
-     * sounds" setting is on.
-     */
-    private fun keyFeedback(view: View) {
-        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-    }
-
     private fun dp(v: Float): Float = v * resources.displayMetrics.density
 
     /**
@@ -988,13 +1236,13 @@ class LapachoIme : InputMethodService() {
      * rolled typing there is nearly always one — the letter after a capital
      * was the one lost.
      */
-    private fun buildKeyRow(keys: List<String>, withShift: Boolean = false, withBackspace: Boolean = false): LinearLayout =
+    private fun buildKeyRow(keys: List<String>, withShift: Boolean = false, withBackspace: Boolean = false, gap: Int = 0): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             if (withShift) {
                 // Click and hold are both wired below, so the key itself takes none.
                 addView(
-                    keyButton("", 1.5f) {}.also { key ->
+                    keyButton("", 1.5f, gap = gap) {}.also { key ->
                         holdToOpen(
                             key,
                             LONG_PRESS_MS,
@@ -1014,7 +1262,7 @@ class LapachoIme : InputMethodService() {
                                 Shift.ONCE -> SHIFT_ONCE_COLOR
                                 Shift.OFF -> keyColor
                             }
-                            (((key.background as RippleDrawable).getDrawable(0) as InsetDrawable).drawable as GradientDrawable).setColor(tint)
+                            paint(key, tint)
                         }
                     },
                 )
@@ -1023,7 +1271,8 @@ class LapachoIme : InputMethodService() {
                 val alternates = longPress[c]
                 // Shift is read when the key is typed, not when it was drawn.
                 addView(
-                    keyButton(c, 1f, alternates) { typeMeant(c, keys.getOrNull(i - 1), keys.getOrNull(i + 1), withShift) }.also { key ->
+                    keyButton(c, 1f, alternates, gap = gap) { typeMeant(c, withShift) }.also { key ->
+                        characterKeys += key
                         // What a swipe reads the key as; see [swipeRows].
                         if (c.length == 1 && c[0].isLetter()) key.tag = c[0]
                         // Shifted too, so the hint on the key says what the row will
@@ -1035,11 +1284,11 @@ class LapachoIme : InputMethodService() {
                 )
             }
             // Above ↵, where every other keyboard has it.
-            if (withBackspace) addView(backspaceKey(1.5f))
+            if (withBackspace) addView(backspaceKey(1.5f, gap))
         }
 
-    private fun backspaceKey(weight: Float): TextView =
-        keyButton("⌫", weight) { backspace() }.also { holdToRepeat(it, onTap = { backspace() }, onRepeat = { backspaceWord() }) }
+    private fun backspaceKey(weight: Float, gap: Int): TextView =
+        keyButton("⌫", weight, gap = gap) { backspace() }.also { holdToRepeat(it, onTap = { backspace() }, onRepeat = { backspaceWord() }) }
 
     /**
      * The letter rows, which also read a swipe across them. A touch goes to
@@ -1154,7 +1403,7 @@ class LapachoIme : InputMethodService() {
                     val c = key.tag as? Char ?: continue
                     letters.append(c)
                     centres += row.left + key.left + key.width / 2f
-                    centres += row.top + key.top + key.height / 2f
+                    centres += row.top + key.top + (key.height + gapOver(r)) / 2f
                 }
             }
             return letters.toString() to centres
@@ -1193,6 +1442,7 @@ class LapachoIme : InputMethodService() {
         val word = words.firstOrNull() ?: return
         val before = currentInputConnection?.getTextBeforeCursor(1, 0)
         val gap = if (before.isNullOrEmpty() || before.last().isWhitespace()) "" else " "
+        leaveWord()
         commitText("$gap$word ")
         autoSpace = true
         if (shift == Shift.ONCE) {
@@ -1207,6 +1457,7 @@ class LapachoIme : InputMethodService() {
     private fun replaceSwiped(typed: String, other: String) {
         val ic = currentInputConnection ?: return
         if (ic.getTextBeforeCursor(typed.length + 1, 0)?.toString() == "$typed ") {
+            leaveWord()
             ic.deleteSurroundingText(typed.length + 1, 0)
             commitText("$other ")
             autoSpace = true
@@ -1227,23 +1478,60 @@ class LapachoIme : InputMethodService() {
 
     /**
      * A letter key, read as the key the finger meant when it landed near an
-     * edge and the word it continues says so; see [meantKey]. Only the
-     * letter rows' bottom one sits over the space bar.
+     * edge and the word it continues says so; see [meantKey] and, for the
+     * borders the learning mode moved, [TapZones.read]. Only the
+     * letter rows' bottom one sits over the space bar. In a private field a
+     * key is always itself: a password is not a dictionary word, and a letter
+     * swapped behind the dots is one nobody can see.
      */
-    private fun typeMeant(key: String, left: String?, right: String?, overSpace: Boolean) {
-        if (searching || layer != Layer.LETTERS || key.length != 1) return type(shifted(key))
+    private fun typeMeant(key: String, overSpace: Boolean) {
+        if (searching || privateField || layer != Layer.LETTERS || key.length != 1) return type(shifted(key))
         val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
-        val p = predictor
-        val meant = meantKey(
-            word, key[0], tapAt.first, tapAt.second,
-            left?.singleOrNull(), right?.singleOrNull(), overSpace,
-            isPrefix = { p.knows(it) || p.suggest(it, 1u).isNotEmpty() },
-            knows = p::knows,
+        val boxes = letterBoxes()
+        val landed = boxes.firstOrNull { it.key == key[0] } ?: return type(shifted(key))
+        val (x, y) = landed.at(tapAt.first, tapAt.second)
+        val meant = if (guess?.refuses(word, key[0]) == true) key[0] else taps.zones.read(
+            profile(), word, landed, x, y, boxes, overSpace, isPrefix = ::isPrefix, knows = predictor::knows,
+            prior = if (prose) letterPrior() else null,
         )
-        if (meant == key[0]) return type(shifted(key))
-        Log.i(TAG, "tap on ${key} read as '$meant'")
-        if (meant == ' ') output(" ") else type(shifted(meant.toString()))
+        if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()))
+        if (meant == ' ') {
+            output(" ")
+            // From the space bar's centre, a row below.
+            if (learning()) tapWord.space(tapAt.second - 1.5f)
+            return
+        }
+        if (learning()) {
+            if (word.isEmpty()) learned.add(tapProfile, tapWord.startWord())
+            tapWord.typed(meant, x, y, boxes)
+        }
+        type(shifted(meant.toString()))
     }
+
+    private fun letterPrior(): LetterPrior? {
+        if (layoutIndex !in letterPriors) {
+            letterPriors[layoutIndex] = LetterPrior.of(loadLetters(this, keyLayouts[layoutIndex].second))
+        }
+        return letterPriors[layoutIndex]
+    }
+
+    /** The gap inside the views of row [r]: only the top one is next to the strip. */
+    private fun gapOver(r: Int) = if (r == 0) stripGap else 0
+
+    /** Every letter key on screen, as drawn; see [TapZones]. */
+    private fun letterBoxes(): List<KeyBox> = buildList {
+        for (r in 0 until keyRows.childCount) {
+            val row = keyRows.getChildAt(r) as? ViewGroup ?: continue
+            val gap = gapOver(r).toFloat()
+            for (k in 0 until row.childCount) {
+                val key = row.getChildAt(k)
+                val c = key.tag as? Char ?: continue
+                add(KeyBox(c, (row.left + key.left).toFloat(), row.top + gap, key.width.toFloat(), key.height - gap, gap))
+            }
+        }
+    }
+
+    private fun isPrefix(s: String): Boolean = predictor.let { it.knows(s) || it.suggest(s, 1u).isNotEmpty() }
 
     private fun type(key: String) {
         output(key)
@@ -1271,13 +1559,14 @@ class LapachoIme : InputMethodService() {
     private fun showLayer() {
         keyRows.removeAllViews()
         relabels.clear()
+        characterKeys.clear()
         val rows = when (layer) {
             Layer.LETTERS -> letterRows()
             Layer.SYMBOLS -> SYMBOL_ROWS
             Layer.EMOJI -> { keyRows.addView(buildEmojiPanel()); return }
         }
         val withShift = layer == Layer.LETTERS
-        rows.forEachIndexed { i, row -> keyRows.addView(buildKeyRow(row, withShift && i == rows.lastIndex, i == rows.lastIndex)) }
+        rows.forEachIndexed { i, row -> keyRows.addView(buildKeyRow(row, withShift && i == rows.lastIndex, i == rows.lastIndex, gapOver(i))) }
         relabel()
     }
 
@@ -1323,14 +1612,14 @@ class LapachoIme : InputMethodService() {
             }
             setOnItemClickListener { _, v, i, _ ->
                 if (all[i] === BLANK) return@setOnItemClickListener
-                keyFeedback(v)
+                feedback.buzz()
                 output(all[i].glyph)
             }
             setOnItemLongClickListener { _, v, i, _ ->
                 if (all[i] === BLANK) return@setOnItemLongClickListener true
                 val glyph = all[i].glyph
                 val label = if (glyph in favorites) R.string.fav_remove else R.string.fav_add
-                keyFeedback(v)
+                feedback.buzz()
                 popupNear(v, 0) { row, popup ->
                     row.addView(
                         pasteButton(strings.getString(label, glyph)) {
@@ -1347,9 +1636,9 @@ class LapachoIme : InputMethodService() {
         }
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(keyButton("🔍", 1f) { startEmojiSearch() })
-            groups.forEachIndexed { i, g -> addView(keyButton(g.icon, 1f) { grid.setSelection(starts[i]) }) }
-            addView(backspaceKey(1.5f))
+            addView(keyButton("🔍", 1f, gap = stripGap) { startEmojiSearch() })
+            groups.forEachIndexed { i, g -> addView(keyButton(g.icon, 1f, gap = stripGap) { grid.setSelection(starts[i]) }) }
+            addView(backspaceKey(1.5f, stripGap))
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1392,10 +1681,16 @@ class LapachoIme : InputMethodService() {
                     holdToOpen(this, LONG_PRESS_MS, onHold = { showMore(this) }, onTap = { type(",") })
                 },
             )
-            addView(keyButton(strings.getString(R.string.key_space), 4.7f) { output(" ") })
+            addView(keyButton(strings.getString(R.string.key_space), 4.7f) { output(" "); if (learning()) tapWord.space(tapAt.second - 0.5f) })
             addView(keyButton(".", 1f, PUNCT_ALTERNATES) { type(".") })
-            addView(keyButton("↵", 1.2f) { enter() })
+            enterKey = keyButton("↵", 1.2f) { enter() }
+            addView(enterKey)
+            showEnter()
         }
+
+    private fun showEnter() {
+        enterKey.text = enterLabel(enterAction)
+    }
 
     companion object {
         const val VOICE_ACTION = "digital.quebracho.lapacho.action.DICTATE"
@@ -1421,8 +1716,8 @@ class LapachoIme : InputMethodService() {
          * bottom row once [word] is complete ("hola" + a low b is "hola "),
          * or the neighbour beside it ("c" + p on its left edge is "co").
          *
-         * ponytail: fixed edge bands and a yes/no prefix test, no touch
-         * model; a per-user offset learned from backspaces would go here.
+         * ponytail: fixed edge bands and a yes/no prefix test; where the
+         * keys' borders are for this user is [TapZones]'s to say.
          */
         fun meantKey(
             word: String,
@@ -1461,7 +1756,11 @@ class LapachoIme : InputMethodService() {
          * banking apps).
          */
         fun isPrivateField(inputType: Int, imeOptions: Int): Boolean {
-            if (imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return true
+            return imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 || isPasswordField(inputType)
+        }
+
+        /** A password or a numeric PIN: what is typed may not be seen. */
+        fun isPasswordField(inputType: Int): Boolean {
             val variation = inputType and InputType.TYPE_MASK_VARIATION
             return when (inputType and InputType.TYPE_MASK_CLASS) {
                 InputType.TYPE_CLASS_TEXT -> variation in setOf(
@@ -1473,6 +1772,74 @@ class LapachoIme : InputMethodService() {
                 else -> false
             }
         }
+
+        /**
+         * Whether a tap at [fx], [fy] of a key, 0 to 1, is on the line it
+         * shares with another: behind the dots a guess cannot be seen, so
+         * none is made. There is always a key below. An edge without a
+         * neighbour is the key's to the end.
+         */
+        fun betweenKeys(fx: Float, fy: Float, left: Boolean, right: Boolean, above: Boolean): Boolean =
+            left && fx < DOUBT || right && fx > 1 - DOUBT || above && fy < DOUBT || fy > 1 - DOUBT
+
+        private const val REJECTED_MS = 1200L
+        private const val REJECTED_MIN_MS = 400L
+        /**
+         * Which of [keys] a refused tap at [x], [y] was between: [landed] and
+         * every one less than [DOUBT] of it away. Rows need not line up, so
+         * at a corner they are three, or four where the rows do.
+         */
+        fun inDoubt(x: Float, y: Float, landed: KeyBox, keys: List<KeyBox>): List<Int> {
+            val dx = DOUBT * landed.width
+            val dy = DOUBT * landed.height
+            return keys.indices.filter { i ->
+                val k = keys[i]
+                x > k.left - dx && x < k.left + k.width + dx && y > k.top - k.above - dy && y < k.top + k.height + dy
+            }
+        }
+
+        /** Each key's side of the strip where a tap in a password is refused, in keys. */
+        const val DOUBT = 0.03f
+
+        /**
+         * What ↵ does in a field, or null for a line break: only when the
+         * field names an action, does not ask ↵ to leave it alone, and is one
+         * line. A long text keeps its line breaks whatever else it asks.
+         */
+        fun enterAction(inputType: Int, imeOptions: Int): Int? {
+            if (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return null
+            val multiLine = InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE
+            if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && inputType and multiLine != 0) return null
+            val action = imeOptions and EditorInfo.IME_MASK_ACTION
+            return action.takeIf {
+                it in setOf(
+                    EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEND,
+                    EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_DONE,
+                )
+            }
+        }
+
+        /** Plain glyphs: an emoji would ignore the skin's text colour. */
+        fun enterLabel(action: Int?): String = when (action) {
+            EditorInfo.IME_ACTION_SEARCH -> "⌕"
+            EditorInfo.IME_ACTION_GO -> "→"
+            EditorInfo.IME_ACTION_SEND -> "➤"
+            EditorInfo.IME_ACTION_NEXT -> "⇥"
+            EditorInfo.IME_ACTION_DONE -> "✓"
+            else -> "↵"
+        }
+
+        /**
+         * Whether a field that no longer says it is private still is: "show
+         * password" can turn a password field into plain text with the
+         * password in it. Android calls that [restarting], and if the view
+         * has an id it is the [sameView]. A web page is one view, often with
+         * no id, and moving to its next input looks the same: there the field
+         * stays private only if it [hasText]. When it errs, the next input
+         * goes without suggestions until the keyboard closes.
+         */
+        fun staysPrivate(wasPrivate: Boolean, restarting: Boolean, sameView: Boolean, hasText: Boolean): Boolean =
+            wasPrivate && restarting && (sameView || hasText)
 
         /**
          * Where the ?123 / abc key goes: to the numbers from the letters, and
@@ -1509,6 +1876,10 @@ class LapachoIme : InputMethodService() {
         private const val ALTERNATES_TIMEOUT_MS = 5_000L
         /** Shorter than a pause between words, longer than between fast keys. */
         private const val STRIP_DEBOUNCE_MS = 80L
+        /** Taps the learning mode gathers before it writes them; see [saveTaps]. */
+        private const val SAVE_TAPS = 50
+        private const val LEARNING_TEXT_DP = 12f
+        private const val LEARNING_COLOR = 0xFFB71C1C.toInt()
         private const val TAG = "LapachoIme"
         private const val TOP_N = 20
         private const val SUGGESTIONS = 3
@@ -1522,10 +1893,24 @@ class LapachoIme : InputMethodService() {
         /** Two words of context and the space after them. */
         private const val PHRASE_LOOKBEHIND = 64
         private const val LABEL_MAX = 24
-        private const val KEY_TEXT_DP = 20f
+        const val KEY_TEXT_DP = 20f
+        /**
+         * Between the paste strip and the keys under it. A tap that lands high
+         * types the key below, where it used to paste a whole clip: a wrong
+         * letter is one ⌫, a wrong page is not.
+         */
+        const val STRIP_GAP_DP = 10f
         /** Compact, normal, large: what ↕ in the ⋯ panel steps through. */
         val KEY_HEIGHTS = listOf(46f, 50f, 54f)
         private const val KEY_HEIGHT_KEY = "key_height_dp"
+        /**
+         * Small, medium, large: what ↔ steps through. Drawn only: the touch
+         * area is the whole cell with any of them.
+         */
+        val KEY_GAPS = listOf(4f, 8f, 12f)
+        private const val KEY_GAP_KEY = "key_gap_dp"
+        /** The one after [now], round. */
+        fun nextStep(steps: List<Float>, now: Float): Float = steps[(steps.indexOf(now) + 1) % steps.size]
         private const val KEY_COLOR = 0xFF3C3C3C.toInt()
         private const val SHIFT_ONCE_COLOR = 0xFF5A5A5A.toInt()
         private const val SHIFT_LOCKED_COLOR = 0xFF2E7D32.toInt()

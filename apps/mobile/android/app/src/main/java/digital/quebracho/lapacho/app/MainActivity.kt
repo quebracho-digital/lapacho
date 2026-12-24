@@ -42,6 +42,8 @@ import digital.quebracho.lapacho.removeSkin
 import digital.quebracho.lapacho.InstalledDict
 import digital.quebracho.lapacho.MAX_LANGUAGES
 import digital.quebracho.lapacho.PickedDict
+import digital.quebracho.lapacho.FeedbackPrefs
+import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.UserError
 import digital.quebracho.lapacho.installDictionary
 import digital.quebracho.lapacho.readDictionary
@@ -58,6 +60,8 @@ import digital.quebracho.lapacho.removedBundled
 import digital.quebracho.lapacho.restoreBundled
 import digital.quebracho.lapacho.matchesQuery
 import digital.quebracho.lapacho.ime.LapachoIme
+import java.text.DateFormat
+import java.util.Date
 
 private const val TAG = "LapachoApp"
 
@@ -200,6 +204,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.clear_button).setOnClickListener { confirmClear() }
         findViewById<Button>(R.id.words_button).setOnClickListener { showLexicon() }
         findViewById<Button>(R.id.languages_button).setOnClickListener { showLanguages() }
+        findViewById<Button>(R.id.feedback_button).setOnClickListener { chooseFeedback() }
+        findViewById<Button>(R.id.taps_button).setOnClickListener { showTaps() }
         findViewById<Button>(R.id.skin_button).setOnClickListener { chooseSkin() }
 
         search = findViewById(R.id.search)
@@ -289,6 +295,10 @@ class MainActivity : AppCompatActivity() {
      * heads the strip.
      */
     private fun openFromKeyboard() {
+        if (intent.getBooleanExtra(EXTRA_TAPS, false)) {
+            intent.removeExtra(EXTRA_TAPS)
+            return showTaps()
+        }
         val id = intent.getStringExtra(EXTRA_PLUGIN_ITEM) ?: return
         intent.removeExtra(EXTRA_PLUGIN_ITEM)
         val item = all.find { it.id == id }?.takeUnless { it.isMasked() } ?: return
@@ -664,6 +674,94 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /**
+     * The learning mode: whether it is on, and everything there is to do with
+     * it. Turning it on always goes through [confirmTaps].
+     */
+    private fun showTaps() {
+        val store = TapStore(filesDir)
+        val now = System.currentTimeMillis()
+        val taps = store.load()
+        val until = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(taps.until))
+        val state = when {
+            taps.isOn(now) -> getString(R.string.taps_on, until)
+            taps.isRunning(now) -> getString(R.string.taps_paused, until)
+            else -> getString(R.string.taps_off)
+        }
+        val actions = buildList {
+            when {
+                taps.isOn(now) -> add(R.string.taps_pause to { store.pause(true); showTaps() })
+                taps.isRunning(now) -> add(R.string.taps_resume to { store.pause(false); showTaps() })
+                else -> add(R.string.taps_start to { confirmTaps(store) })
+            }
+            add(R.string.taps_see to { showLearnedTaps(store) })
+            add(R.string.taps_delete to { confirmDeleteTaps(store) })
+        }
+        AlertDialog.Builder(this)
+            .setCustomTitle(dialogHeader(getString(R.string.taps_header, state, taps.zones.count())))
+            .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, i -> actions[i].second() }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    /** What is stored and what is not, before anything is: the mode's only way in. */
+    private fun confirmTaps(store: TapStore) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.taps_confirm_title)
+            .setMessage(R.string.taps_confirm)
+            .setPositiveButton(R.string.taps_confirm_yes) { _, _ -> store.start(System.currentTimeMillis()); showTaps() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** All of it, as numbers. Sharing them asks again, over the exact text that would go out. */
+    private fun showLearnedTaps(store: TapStore) {
+        val report = store.load().zones.report()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.taps_see)
+            .setMessage(if (report.isEmpty()) getString(R.string.taps_none) else getString(R.string.taps_legend) + "\n\n" + report)
+            .setPositiveButton(R.string.close, null)
+        if (report.isNotEmpty()) dialog.setNeutralButton(R.string.taps_share) { _, _ -> confirmShareTaps(report) }
+        dialog.show()
+    }
+
+    private fun confirmShareTaps(report: String) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.taps_share_title)
+            .setMessage(getString(R.string.taps_share_message) + "\n\n" + report)
+            .setPositiveButton(R.string.taps_share) { _, _ ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), null))
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmDeleteTaps(store: TapStore) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.taps_delete)
+            .setMessage(R.string.taps_delete_message)
+            .setPositiveButton(R.string.taps_delete) { _, _ -> store.deleteAll(); showTaps() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Saved as each box is ticked; the keyboard reads it the next time it opens. */
+    private fun chooseFeedback() {
+        val now = FeedbackPrefs.read(repo::getPreference)
+        val keys = listOf(FeedbackPrefs.VIBRATE_KEY, FeedbackPrefs.SOUND_KEY)
+        // Android drops every app's key vibrations then; say so, or the box looks broken.
+        val phoneSaysNo = Settings.System.getInt(contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0
+        val vibrate = if (phoneSaysNo) R.string.feedback_vibrate_off else R.string.feedback_vibrate
+        AlertDialog.Builder(this)
+            .setTitle(R.string.feedback)
+            .setMultiChoiceItems(
+                arrayOf(getString(vibrate), getString(R.string.feedback_sound)),
+                booleanArrayOf(now.vibrate, now.sound),
+            ) { _, i, on -> repo.setPreference(keys[i], on.toString()) }
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
     private fun dialogHeader(text: String): TextView = TextView(this).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -744,6 +842,8 @@ class MainActivity : AppCompatActivity() {
         // Where Lapacho Voice is offered: its Obtainium link and the Releases with the APKs.
         const val VOICE_URL = "https://github.com/quebracho-digital/lapacho#android-without-googles-permission"
         const val EXTRA_PLUGIN_ITEM = "digital.quebracho.lapacho.PLUGIN_ITEM"
+        /** The keyboard's learning bar was tapped: open [showTaps]. */
+        const val EXTRA_TAPS = "digital.quebracho.lapacho.TAPS"
         /** The plugin-app contract (plugin-terms answers it): find by action, text in, text or error out. */
         const val PLUGIN_ACTION = "digital.quebracho.lapacho.action.RUN_PLUGIN"
         const val PLUGIN_EXTRA_TEXT = "digital.quebracho.lapacho.extra.TEXT"

@@ -163,23 +163,35 @@ flagged it or if `lapacho-core`'s classifier recognizes it. It can still be
 pasted, from the clipboard itself, through a masked 🔑 chip. In password
 fields and incognito tabs the history is hidden.
 
-The keyboard itself is deliberately small: Spanish layout with a dead-key
-acute, ñ, `@` and `¿ ? ¡ !` on long press, a numbers/symbols layer —
-opened by itself in numeric fields (amounts, PINs, phone numbers, dates), kept
-while you type in it, back to the letters in the next text field —
-every emoji, with a search in Spanish or English — **swipe typing** (draw a
-word across the letters; the runners-up wait in the strip), and no autocorrect
-that rewrites a word behind your back. From the second letter of a
-word the strip offers up to three completions from a bundled dictionary
-(`lapacho-predict` over 49 525 Spanish words, accent- and case-insensitive),
-and gives the clips back when the word ends. When nothing completes the
-word, it offers **corrections** instead (`graicas` → gracias, `thnaks` →
-thanks) — offered in the strip, applied only if tapped. A suggestion comes
-with its space, and a `, . ? ! : ;` typed right after takes that space's place
-(`hola, ` rather than `hola ,`). Other languages and custom word
-lists are imported from a file and **mixed** with Spanish when they type on
-the same keys; one with its own letter rows (Hebrew) is a second layout, and
-a 🌐 key appears to switch ([`docs/DICTIONARIES.md`](docs/DICTIONARIES.md)).
+The keyboard itself is deliberately small: QWERTY with a ñ key while Spanish is
+in use, accents, `@` and `¿ ? ¡ !` on long press, keys in three heights (46, 50
+or 54 dp) and with three gaps between them (4, 8 or 12 dp), a numbers/symbols
+layer — opened by itself in numeric fields (amounts, PINs, phone numbers,
+dates), kept while you type in it, back to the letters in the next text field —
+every emoji, with a search in Spanish or English — **swipe typing** (draw a word
+across the letters; the runners-up wait in the strip), and no autocorrect that
+rewrites a word behind your back. From the second letter of a word the strip
+offers up to three completions from a bundled dictionary (`lapacho-predict` over
+49 526 Spanish words, accent- and case-insensitive), and gives the clips back
+when the word ends. When nothing completes the word, it offers **corrections**
+instead (`graicas` → gracias, `thnaks` → thanks) — offered in the strip, applied
+only if tapped. A suggestion comes with its space, and a `, . ? ! : ;` typed
+right after takes that space's place (`hola, ` rather than `hola ,`). Other
+languages and custom word lists are imported from a file and **mixed** with
+Spanish when they type on the same keys; one with its own letter rows (Hebrew)
+is a second layout, and a 🌐 key appears to switch
+([`docs/DICTIONARIES.md`](docs/DICTIONARIES.md)).
+
+**A tap near an edge is read, not guessed blindly.** If no word can follow with
+the key touched, it counts as the neighbour or the space bar that fits. What is
+already typed is never changed. On the line between two keys the commoner letter
+wins. *Learn my taps*, off by default, fits the borders to your own fingers. The
+drawn keys never move, the middle of a key is always that key, and password
+fields get none of this: there, a tap on the line between keys types nothing and
+lights the keys it was between. ↵ searches, sends or goes on, as the field asks.
+Vibration and sound have a switch each. A tap a little over the top row types
+its key: a gap keeps it from pasting the clip above. What each decision rests
+on: [`docs/DECISIONS.md`](docs/DECISIONS.md#how-a-tap-is-read-and-the-evidence).
 
 **Importing a dictionary on the phone.** Download the `.dict` file from the
 [release](https://github.com/quebracho-digital/lapacho/releases) with the
@@ -194,13 +206,15 @@ also carry a `.dict.sha256` next to each one, which is not a dictionary and
 is refused with *Not a Lapacho dictionary*.
 
 **It only learns what it is handed.** The dictionary is fixed and identical
-for everyone who has it; nothing typed is stored, counted or modelled. The one
-exception is deliberate: hold a word the dictionary does not know and a chip
+for everyone who has it; nothing typed is stored, counted or modelled, with two
+exceptions, both deliberate. The first: hold a word the dictionary does not know and a chip
 offers to learn it, one word per press. What is kept is that word and nothing
 around it, in an encrypted list the app shows in full and can forget entry by
-entry. There is no background language model, and dictionaries for other
+entry. The second, off by default and off again after 7 days: *Learn my taps*
+measures where your finger lands on each key, corrected words included, as
+counts and averages per key, never the text. There is no background language model, and dictionaries for other
 languages are imported from a file rather than downloaded — the keyboard has
-no network permission and is not getting one. The reasoning for all three is
+no network permission and is not getting one. The reasoning is
 in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 **The interface is in English and Spanish**, separately from the dictionaries:
@@ -387,6 +401,8 @@ or add `LAPACHO_TRACE=1` to the `Exec` line in
 - [x] Android: word suggestions from a bundled dictionary, with no user model
       (`crates/lapacho-predict`), and learning one word at a time by an
       explicit press, listed and reversible in the app
+- [x] Android: *Learn my taps*, an opt-in week of measuring where taps land
+      (counts and averages per key, no text)
 - [x] Android: dictionaries for other languages and custom word lists,
       imported from a file and mixed ([`docs/DICTIONARIES.md`](docs/DICTIONARIES.md))
 - [x] Android: spell correction, offered in the strip and never applied by

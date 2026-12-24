@@ -45,7 +45,7 @@ keyboards → Lapacho** (the exact path varies by manufacturer).
 
 Android warns that the keyboard "may be able to collect all the text you
 type". It shows that for every third-party keyboard. Lapacho stores copied
-clips, never your keystrokes, and cannot send anything anywhere.
+clips, never the text you type, and cannot send anything anywhere.
 
 To switch keyboards, tap the keyboard icon in the navigation bar while typing
 (or long-press the space bar on some phones) and pick Lapacho.
@@ -66,6 +66,8 @@ The same text copied twice keeps one entry.
 
 Tap a clip in the strip: it is typed into the field, exactly as it was copied.
 Scroll the strip sideways for older ones (the 20 most recent are shown).
+The gap between the strip and the keys belongs to the keys: a tap there types the
+letter below it and never pastes.
 **Hold** a clip to change it first — see [Plugins](#plugins).
 
 ## Plugins
@@ -155,10 +157,11 @@ a password field the whole strip stays out of the way, as always. Languages you
 import bring words, not phrases ([format](DICTIONARIES.md#phrases)).
 
 **It only learns what you hand it.** The dictionary is the one that came with
-the app — 49 525 Spanish words ordered by how common they are — and it is the
+the app — 49 526 Spanish words ordered by how common they are — and it is the
 same for everybody. Nothing you type is recorded, counted or kept: suggestions
-are looked up and forgotten. The one exception is a word you deliberately
-teach it, below.
+are looked up and forgotten. There are two exceptions, both yours to choose: a
+word you deliberately teach it, and *Learn my taps*, off by default, which
+counts where your taps land on each key. Both are below.
 
 ## Dictation
 
@@ -265,12 +268,41 @@ like any other word, first among its kin.
 
 **WORDS** in the app lists every word you taught it, in full. Tap one to
 forget it, or **Forget all** to empty the list; the dictionary that came
-with the app is not touched. That list is the whole of what the keyboard has
-learned about you — which is the point of teaching it one word at a time
+with the app is not touched. That list is every word the keyboard has
+learned from you — which is the point of teaching it one word at a time
 instead of letting it watch.
 
 Words the classifier reads as a password or a token are never offered for
 learning: a learned word comes back as a suggestion, and a secret must not.
+
+## Learning where your taps land
+
+If you keep missing the same keys, **LEARN MY TAPS** in the app can help. It is
+off until you turn it on, and asks first, on a screen that says what is kept.
+
+While it is on, a red bar sits over the keyboard (tap it to get to these
+settings) and the keyboard measures how far from each key's centre your finger
+lands. After 30 taps on a key it starts moving the invisible border with the
+keys around it, by a quarter of a key at most. The keys you see never move.
+
+Correcting is what teaches it most, however you do it: deleting the letter,
+going back over the word, or taking the word the strip offers. It compares the
+two words, notes which keys got mixed up, and forgets both when you start the
+next word.
+
+- **Kept, on this phone only:** for each key, and each pair of keys you mix up,
+  how many taps, their average offset and their spread. The counts show how
+  often you type each letter.
+- **Never kept:** text, words, the order of the keys, or the time. Only words
+  the keyboard already knows are counted, of three letters or more, once
+  finished; password and private fields, never (the bar turns grey there). A
+  password typed in an ordinary field leaves nothing either, unless it is made of
+  plain words with spaces: then their letters are counted.
+- **It ends by itself after 7 days.** What it learned stays in use.
+
+In the same place: **See what it learned** shows every number, and can share
+them if you ask, after showing you the exact text; **Pause**; and **Delete
+all**, which also turns it off and puts the keys back where they are drawn.
 
 ## Passwords and other secrets
 
@@ -283,10 +315,19 @@ Lapacho never stores a password, and never shows one:
 - **Pasting one.** While a secret is on the clipboard, the strip shows
   **🔑 ••••••** first. Tapping it pastes what is on the clipboard at that
   moment. It is not saved and never shown.
-- **Password and PIN fields, and incognito tabs.** The strip hides the
-  history ("🔒 campo privado: historial oculto") and nothing is captured. If
-  something is on the clipboard, the 🔑 ••••••  chip is still there, so a
-  copied password can go into a password field.
+- **Password and PIN fields, and incognito tabs.** The strip hides the history
+  ("🔒 campo privado: historial oculto") and nothing is captured. If something is
+  on the clipboard, the 🔑 •••••• chip is still there, so a copied password can
+  go into a password field. The key you touch is always the key that gets typed:
+  nothing corrects or learns there.
+- **A doubtful tap in a password or PIN.** Right on the line between keys it
+  types nothing: the keys it was between, two to four, light up in red for a
+  moment and the strip says so, with two short ticks if vibration is on. Tap
+  again.
+- **After "show password"** all of this goes on. In web pages, and in some apps,
+  the next field you go to can be taken for the same one. Then it hides the
+  history and gives no suggestions, and after a password it also refuses taps
+  between keys, until the keyboard closes.
 - **A secret stored anyway** — saved on purpose with SAVE in the app, or
   captured by a version before 0.1.7, which had no classifier — is shown as
   🔑 •••••• with a short id. **CLEAR HISTORY** removes it.
@@ -305,14 +346,17 @@ deleted yet — **Borrar historial** in the app wipes all of it.
 | á é í ó ú ü | **Long press on the vowel** (with ⇧: Á…). Or type it plain: the strip offers the word with its accent (`cancion` → canción). |
 | @ | **Long press on a**. Also in the symbols layer. |
 | ¿ ? ¡ ! | **Long press on .**: the four appear above the key, tap one. |
-| , ⋯ | Tap: a comma. **Hold it** and ↶, ☺, 🌐, 🎤 and ↕ appear above the key; tap one. Tap anywhere else (or the key again) to close the row. They live there so the space bar can be wider. |
+| , ⋯ | Tap: a comma. **Hold it** and ↶, ☺, 🌐, 🎤, ↕ and ↔ appear above the key; tap one. Tap anywhere else (or the key again) to close the row. They live there so the space bar can be wider. |
 | ↶ | In the ⋯ row: undo, the app's own (Ctrl+Z): takes back what was typed, pasted or deleted. A field with no undo of its own ignores it. |
 | ↕ | In the ⋯ row: key height, 46 → 50 → 54 dp → 46. Kept for every app. |
-| (edges) | A tap near the edge of a letter that no word can follow counts as the key across that edge when the word says so: a low b or n right after a complete word is a space, p on its left edge after `c` is o. Names and words the dictionary lacks are never changed. |
+| ↔ | In the ⋯ row: the gap drawn between keys, 4 → 8 → 12 dp → 4; 8 at first. The keyboard stays as tall, and a tap in the gap still types the nearest key (in a password, the line in its middle types nothing). Kept for every app. |
+| (edges) | A tap near the edge of a letter that no word can follow counts as the key across that edge when the word says so: a low b or n right after a complete word is a space, p on its left edge after `c` is o. Names and words the dictionary lacks are never changed. A space once typed is never removed for you. If you delete a guess, the same tap again types the key you touched. Off in private fields, and never in the middle of a key: there you always get the key you see. |
+| (between keys) | A tap on the line between two keys goes to the letter your languages use more: a strip of an eighth of a key at most, never at the expense of a rare letter (w, k, x, q, z, j, ñ), and off in private fields, web addresses and emails. Only the bundled Spanish and English have the figures for it. |
 | ☺ | Emoji (hold , ⋯): every one your phone can draw, in a scrolling grid. The tabs on top jump to a group (⭐ the common ones, then faces, people, animals, food, places, activities, objects, symbols, flags). **🔍 searches** by name in Spanish or English (`mate`, `bandera argentina`, `thumbs`): type with the letters, tap a result to add it (several in a row if you like), ✕ or ↵ to finish. **Hold an emoji** to add it to ⭐ (your favourites come first there, then the common ones); hold one of your favourites to remove it. Tap ☺ again to come back. |
 | ?123 / abc | Switch between letters and numbers/symbols (`< > [ ] { } = _ \| \` `¡ ¿` and more). |
 | 🌐 | Next keyboard layout (hold , ⋯). Only there when a dictionary brings its own letter rows (an AZERTY French, say); Spanish and English share QWERTY and never need it. |
 | , and . | Next to the space bar, on both layers (the comma is the , ⋯ key). |
+| ⌕ → ➤ ⇥ ✓ | What ↵ turns into when the field asks for it: search, go, send, next field, done. In a text of several lines it stays ↵, a new line. |
 | ⌫ / ↵ | Delete / new line. ⌫ sits at the end of the last row, above ↵, on both layers. **Hold ⌫** and it deletes a word at a time, with a short pause (and a buzz) after each: lift the finger when the right one is gone. |
 
 While you are typing a word, the strip above shows suggestions instead of your
@@ -331,8 +375,11 @@ second, shorter than Android's usual long press — and they appear above it;
 tap the one you want. A long press never types on its own. The row goes away
 if you touch anywhere else, or by itself after 5 seconds.
 
-Keys vibrate and click according to the phone's own settings (keyboard
-vibration, touch sounds); Lapacho has no setting of its own for that.
+**KEY PRESS** in the app says whether keys vibrate (on at first) and sound (off
+at first), whatever the phone's touch sounds setting is. Vibration also needs
+the phone's own touch vibration on: Android drops it otherwise, and the app says
+so. With the phone in silent or vibrate mode they never sound. Every key sounds
+the same, so the sound gives nothing away.
 
 ## Skins
 
@@ -383,10 +430,14 @@ thumbnail come out black.
 
 - No internet permission: nothing can leave the phone.
 - History encrypted at rest (AES-256-GCM, key in the Android Keystore).
-- Excluded from Google backup.
-- Keystrokes are never recorded; only copied clips are. Suggestions are
-  looked up in a fixed dictionary and nothing about them is stored — except
-  the words you explicitly teach it, which the app lists and can forget.
+- Excluded from Google backup, and from the copy Android makes when you move to a
+  new phone.
+- The text you type is never recorded; only copied clips are. Suggestions are
+  looked up in a fixed dictionary and nothing about them is stored. There are
+  two exceptions, both your choice: the words you explicitly teach it, which the
+  app lists and can forget, and *Learn my taps*, off by default, which keeps
+  counts and average offsets per key until you delete them: how often you type
+  each letter, never the text.
 - Secrets are never stored and never displayed.
 - Dictation is a separate app with the microphone and no network; the
   keyboard has neither.

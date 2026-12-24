@@ -11,7 +11,8 @@ system tray.
 ```
 
 Installs the binary, icons and a desktop entry under `~/.local` (no root).
-Start it from your application menu; it goes straight to the tray. Building
+Start it from your application menu; it goes straight to the tray. There is one
+Lapacho per session: opening it again shows the window of the one running. Building
 from source is covered in the [README](../README.md#development).
 
 ## Shortcuts
@@ -28,7 +29,7 @@ Click the tray icon for your recent clips — pick one to copy it back to the
 clipboard — plus **Buscar…** (quick search), **Open Lapacho…** and **Quit**.
 Pinned (and vaulted) clips come first, then a separator, then the rest in the
 order you copied them. When the last copy is an image, the tray icon shows its
-thumbnail — pinned items don't change that.
+thumbnail, with a thin grey frame so a dark one stays visible — pinned items don't change that.
 
 ## The main window
 

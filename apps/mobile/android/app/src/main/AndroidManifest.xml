@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only to vibrate on a key press. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Plugins that need what Lapacho must not have (the network) are apps
          of their own. Since Android 11 an app sees another only if it says
          which: here, the ones that answer Lapacho's plugin action. -->
@@ -15,6 +18,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:localeConfig="@xml/locales_config"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
@@ -24,7 +28,9 @@
         <!-- android:allowBackup=false: the history DB must never leave
              app-private storage via auto-backup — see
              docs/ARQUITECTURA_MOBILE_ANDROID.md §4.3 "do not use ... Backup
-             to Google Drive for the history DB". -->
+             to Google Drive for the history DB". From Android 12 on, some
+             phones ignore it when moving to a new phone; dataExtractionRules
+             says no to that too. -->
 
         <activity
             android:name=".MainActivity"

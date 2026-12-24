@@ -160,7 +160,8 @@ to load: it just never matches.
 
 [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords)
 (MIT) has lists for ~50 languages, counted over subtitles. It is where the
-bundled Spanish and English come from. English, for example:
+bundled Spanish and English come from; the Spanish one also has "blockchain",
+added by us. English, for example:
 
 ```sh
 curl -sfLO https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt

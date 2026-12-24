@@ -4,6 +4,111 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — more room between the keys (`0.1.57`)
+
+Keys are now drawn 8 dp apart instead of 4, and ↔ in the `⋯` row steps
+4 → 8 → 12. Only the drawing changes: the keyboard is as tall as before, and a
+tap in the gap still types the key it is nearest to.
+
+Changing the key height no longer leaves the bottom row under the system's
+navigation bar until the keyboard is closed.
+
+### Keyboard — in a password, a tap between two keys types nothing (`0.1.57`)
+
+Behind the dots you cannot see a wrong letter. In password and PIN fields a tap
+on the line between two keys is now refused: the keys it was between,
+two or more, light up for a moment, the strip says "Between keys: tap
+again", and the phone gives two short ticks if vibration is on. Space, ⌫, ⇧ and ↵ always work.
+
+### Keyboard — vibration and sound have their own switches (`0.1.57`)
+
+**KEY PRESS** in the app turns each on or off; sound no longer depends on
+the phone's touch sounds. Vibration starts on, sound off; with touch vibration off
+in the phone's settings Android allows none, and the app now says so. No sound with the phone in
+silent or vibrate mode, and every key sounds the same.
+
+### Keyboard — ↵ does what the field asks (`0.1.57`)
+
+In a search box ↵ searches; elsewhere it goes, sends, moves to the next field
+or finishes, and the key shows which (⌕ → ➤ ⇥ ✓). Before, it only ever typed a
+line break. A field of several lines keeps its line breaks.
+
+### Keyboard — fixes from the audit of `0.1.57`
+
+- *Learn my taps* cut a password typed in an ordinary field at its digits and
+  symbols and counted the pieces that were words. A word now counts only with
+  three letters or more, on its own between spaces and normal punctuation.
+- A wrong letter hit in the middle of its key is a spelling mistake, not a slip,
+  and no longer moves a border.
+- Nothing of Lapacho is copied when moving to a new phone.
+- A full disk no longer closes the keyboard while it is learning.
+
+### Keyboard — *Learn my taps* learns from the whole corrected word (`0.1.57`)
+
+Until now only a letter deleted and retyped at once counted as a slip. Now going
+back over a finished word, deleting it whole or taking the strip's correction
+counts too: the word as it was is compared with the word it became, and each
+letter that landed on the key next door teaches that pair of keys. Both words
+stay in memory only until the next word starts; the file holds the same numbers per key
+as before. Nothing is learned if the new word is not a known one, or is not
+the same word better typed.
+
+### Keyboard — a high tap no longer pastes a clip (`0.1.57`)
+
+There is now a 10 dp gap between the paste strip and the row of keys under it.
+A tap in the gap types the key below it, where it used to paste a whole clip.
+
+### Keyboard — what you touch is what you type (`0.1.57`)
+
+The middle of a key is now always that key, whatever the word, the language or
+*Learn my taps* say: before, a border moved by learning could bring the zone
+where the word decides as far as the key's centre. And a password field that
+"show password" turns into a plain one stays private, also empty or with the
+cursor at the start: no reading of taps, suggestions, history or learning there.
+
+### Keyboard — a doubtful tap goes to the commoner letter (`0.1.57`)
+
+Between two keys there is a strip, up to an eighth of a key wide, where a tap
+could be either. It now goes to the letter Spanish and English use more, until
+*Learn my taps* knows better. The rest of each key does not change, the drawn
+keys do not move, and letters under 1 % (w, k, x, q, z, j, ñ) lose nothing. In
+simulated typing, misses drop by 5 to 9 %. Off in private fields, addresses and
+emails.
+
+### Keyboard — it can learn where your taps land (`0.1.57`)
+
+**Learn my taps**, in the app: off by default, on for 7 days after a screen
+that says what is stored and asks. While it is on, the keyboard measures how
+far from each key's centre your finger lands and moves the invisible border
+between keys to match; the drawn keys stay put. The angle you see the phone
+at and the way your thumb rolls show up as a steady offset per key, so no
+camera or sensor is involved. A key starts to move after 30 taps, and never by
+more than a quarter of a key.
+
+What is stored, on the phone only: per key, and per pair of keys mixed up, a
+count, the average offset and the spread. Never text, words, order or times,
+and nothing from password or private fields. The app shows all of it, pauses
+it and deletes it; a red bar over the keyboard says it is on. This changes
+what Lapacho promises: with the mode on, it does keep how often each letter
+was typed. See `docs/DECISIONS.md`.
+
+### Keyboard — "blockchain" keeps its C (`0.1.57`)
+
+A low tap on c after "block" was read as the space bar, because no word in the
+dictionaries went on from there. "blockchain" is now in the Spanish one, which is
+part of the app. The keyboard never removes a space that is already typed. If it
+reads a tap wrong, delete what it typed: the same tap again types the key you
+touched.
+
+In a password or private field, a key is now always itself: the word-based
+reading of a tap is off there.
+
+### Keyboard — typed letters no longer reach the system log
+
+When a tap near an edge was read as the key beside it, the keyboard wrote both
+letters to logcat (since `0.1.56`). It logs neither now, and a test fails when
+a log call writes a value nobody has reviewed.
+
 ### Desktop — one Lapacho at a time (`0.1.57`)
 
 Opening Lapacho while it is already running shows the running window instead
