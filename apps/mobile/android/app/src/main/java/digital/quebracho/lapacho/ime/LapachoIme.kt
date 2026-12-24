@@ -964,7 +964,7 @@ class LapachoIme : InputMethodService() {
             val m = dp(between / 2).toInt()
             background = RippleDrawable(
                 ColorStateList.valueOf(Color.GRAY),
-                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(6f) }, m, m + gap, m, m),
+                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(KEY_RADIUS_DP) }, m, m + gap, m, m),
                 null,
             )
             isClickable = true
@@ -1848,6 +1848,12 @@ class LapachoIme : InputMethodService() {
                 x > k.left - dx && x < k.left + k.width + dx && y > k.top - k.above - dy && y < k.top + k.height + dy
             }
         }
+
+        /**
+         * The corners of a drawn key: about half a letter's width, so its ends
+         * are round. Only the drawing: a tap in a corner is still that key's.
+         */
+        const val KEY_RADIUS_DP = 18f
 
         /** Each key's side of the strip where a tap in a password is refused, in keys. */
         const val DOUBT = 0.03f

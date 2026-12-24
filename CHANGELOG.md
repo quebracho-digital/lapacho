@@ -38,6 +38,11 @@ action (search, send, go, done), the previous (⇤) and next (⇥) fields. Lift 
 finger and tap one; a long press never sends anything by itself. A small mark on
 the key says there is more than the tap does.
 
+### Keyboard — rounder keys (`0.1.58`)
+
+Keys are drawn with round ends instead of nearly square corners. Only the
+drawing: what each key catches is the same, corners included.
+
 ### Keyboard — small fixes (`0.1.58`)
 
 - The system log no longer gets the length of each word typed or how long its
