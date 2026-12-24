@@ -144,6 +144,8 @@ class LapachoIme : InputMethodService() {
     private val letterPriors = HashMap<Int, LetterPrior?>()
     // What ↵ does in the field on screen, null for a line break; see [enterAction].
     private var enterAction: Int? = null
+    // What holding it offers; see [enterChoices].
+    private var enterChoices: List<Int?> = emptyList()
     private lateinit var enterKey: TextView
     // Whether the field on screen holds prose; see [LetterPrior.fits].
     private var prose = false
@@ -322,6 +324,7 @@ class LapachoIme : InputMethodService() {
             staysPrivate(privateField, restarting, sameView = info.fieldId > 0, hasText = hasText(info))
         privateField = info != null && (sameField || isPrivateField(info.inputType, info.imeOptions))
         enterAction = info?.let { enterAction(it.inputType, it.imeOptions) }
+        enterChoices = info?.let { enterChoices(it.inputType, it.imeOptions) }.orEmpty()
         showEnter()
         prose = info != null && LetterPrior.fits(info.inputType)
         passwordField = info != null && (sameField && passwordField || isPasswordField(info.inputType))
@@ -1054,8 +1057,9 @@ class LapachoIme : InputMethodService() {
      * strip is.
      *
      * It vibrates when it fires, so the hold is felt before anything is seen.
+     * While [holds] says no, a long press is only a slow tap.
      */
-    private fun holdToOpen(key: TextView, delayMs: Long, onHold: () -> Unit, onTap: () -> Unit) {
+    private fun holdToOpen(key: TextView, delayMs: Long, onHold: () -> Unit, onTap: () -> Unit, holds: () -> Boolean = { true }) {
         val open = Runnable {
             // The hold is the press: the release types nothing.
             pendingTap = null
@@ -1070,7 +1074,7 @@ class LapachoIme : InputMethodService() {
                 // The strip scrolls; a hold on one of its chips is not a
                 // swipe and the scroll view must keep its hands off it.
                 key.parent?.requestDisallowInterceptTouchEvent(true)
-                key.postDelayed(open, delayMs)
+                if (holds()) key.postDelayed(open, delayMs)
             },
             onUp = { key.removeCallbacks(open) },
         )
@@ -1137,6 +1141,38 @@ class LapachoIme : InputMethodService() {
             add("↔" to ::nextKeyGap)
         },
     )
+
+    /**
+     * Everything ↵ can do in this field, by holding it. Lifting the finger
+     * does nothing: a long press never sends a message by itself.
+     */
+    private fun showEnterChoices() = popupKeys(
+        enterKey,
+        enterChoices.map { action ->
+            enterLabel(action) to {
+                autoSpace = false
+                learnWord('\n')
+                if (action == null) commitText("\n") else perform(action)
+                refreshStrip()
+            }
+        },
+    )
+
+    /** The field's own action, or Tab to move through a web page, which never says it can be asked to. */
+    private fun perform(action: Int) {
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo
+        val back = action == EditorInfo.IME_ACTION_PREVIOUS
+        val declared = info.imeOptions and EditorInfo.IME_MASK_ACTION == action
+        if (declared || !isWeb(info.inputType) || !back && action != EditorInfo.IME_ACTION_NEXT) {
+            ic.performEditorAction(action)
+            return
+        }
+        val meta = if (back) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        val t = SystemClock.uptimeMillis()
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
+    }
 
     /**
      * ↶: Ctrl+Z to the app, the undo its own field keeps — a TextView or a
@@ -1681,13 +1717,15 @@ class LapachoIme : InputMethodService() {
             )
             addView(keyButton(strings.getString(R.string.key_space), 4.7f) { output(" "); if (learning()) tapWord.space(tapAt.second - 0.5f) })
             addView(keyButton(".", 1f, PUNCT_ALTERNATES) { type(".") })
-            enterKey = keyButton("↵", 1.2f) { enter() }
+            enterKey = keyButton("↵", 1.2f) {}
+            holdToOpen(enterKey, LONG_PRESS_MS, onHold = ::showEnterChoices, onTap = ::enter, holds = { enterChoices.isNotEmpty() && !searching })
             addView(enterKey)
             showEnter()
         }
 
     private fun showEnter() {
-        enterKey.text = enterLabel(enterAction)
+        val label = enterLabel(enterAction)
+        enterKey.text = (enterChoices - enterAction).firstOrNull()?.let { labelWithHint(label, enterLabel(it)) } ?: label
     }
 
     companion object {
@@ -1824,13 +1862,38 @@ class LapachoIme : InputMethodService() {
             val multiLine = InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE
             if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && inputType and multiLine != 0) return null
             val action = imeOptions and EditorInfo.IME_MASK_ACTION
-            return action.takeIf {
-                it in setOf(
-                    EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEND,
-                    EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_DONE,
-                )
-            }
+            return action.takeIf { it in ENTER_ACTIONS }
         }
+
+        /**
+         * What holding ↵ offers, null being a line break: what the tap does,
+         * the field's action if the tap is a line break, and the previous and
+         * next fields when it says there are any. A web page never says it,
+         * but Tab moves through one. Nothing if a line break is all there is.
+         */
+        fun enterChoices(inputType: Int, imeOptions: Int): List<Int?> {
+            val action = imeOptions and EditorInfo.IME_MASK_ACTION
+            fun moves(flag: Int) = imeOptions and flag != 0 || isWeb(inputType)
+            return buildList {
+                add(enterAction(inputType, imeOptions))
+                if (action in ENTER_ACTIONS) add(action)
+                if (moves(EditorInfo.IME_FLAG_NAVIGATE_PREVIOUS)) add(EditorInfo.IME_ACTION_PREVIOUS)
+                if (moves(EditorInfo.IME_FLAG_NAVIGATE_NEXT)) add(EditorInfo.IME_ACTION_NEXT)
+            }.distinct().takeIf { it != listOf(null) }.orEmpty()
+        }
+
+        /** A field of a web page, by the kinds of text a browser declares. */
+        private fun isWeb(inputType: Int): Boolean =
+            inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && inputType and InputType.TYPE_MASK_VARIATION in setOf(
+                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            )
+
+        private val ENTER_ACTIONS = setOf(
+            EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEND,
+            EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_DONE,
+        )
 
         /** Plain glyphs: an emoji would ignore the skin's text colour. */
         fun enterLabel(action: Int?): String = when (action) {
@@ -1838,6 +1901,7 @@ class LapachoIme : InputMethodService() {
             EditorInfo.IME_ACTION_GO -> "→"
             EditorInfo.IME_ACTION_SEND -> "➤"
             EditorInfo.IME_ACTION_NEXT -> "⇥"
+            EditorInfo.IME_ACTION_PREVIOUS -> "⇤"
             EditorInfo.IME_ACTION_DONE -> "✓"
             else -> "↵"
         }

@@ -31,6 +31,13 @@ a short click that comes with the app, the same for every key. **KEY PRESS** say
 when the phone is muting it, which Do Not Disturb and a system volume of 0 do even
 if the ringer looks normal, and ticking a box plays what it turns on.
 
+### Keyboard — hold ↵ for the other things it could do (`0.1.58`)
+
+It opens a row with what the key can do in that field: a line break, the field's own
+action (search, send, go, done), the previous (⇤) and next (⇥) fields. Lift the
+finger and tap one; a long press never sends anything by itself. A small mark on
+the key says there is more than the tap does.
+
 ### Keyboard — small fixes (`0.1.58`)
 
 - The system log no longer gets the length of each word typed or how long its

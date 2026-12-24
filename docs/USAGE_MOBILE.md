@@ -356,7 +356,7 @@ deleted yet — **Borrar historial** in the app wipes all of it.
 | ?123 / abc | Switch between letters and numbers/symbols (`< > [ ] { } = _ \| \` `¡ ¿` and more). |
 | 🌐 | Next keyboard layout (hold , ⋯). Only there when a dictionary brings its own letter rows (an AZERTY French, say); Spanish and English share QWERTY and never need it. |
 | , and . | Next to the space bar, on both layers (the comma is the , ⋯ key). |
-| ⌕ → ➤ ⇥ ✓ | What ↵ turns into when the field asks for it: search, go, send, next field, done. In a text of several lines it stays ↵, a new line. |
+| ⌕ → ➤ ⇥ ✓ | What ↵ turns into when the field asks for it: search, go, send, next field, done. In a text of several lines it stays ↵, a new line. With a small mark beside it, **hold it** for all it can do there: a line break, the field's own action (send, say), previous (⇤) or next (⇥) field; lift, then tap one. A long press never sends by itself. |
 | ⌫ / ↵ | Delete / new line. ⌫ sits at the end of the last row, above ↵, on both layers. **Hold ⌫** and it deletes a word at a time, with a short pause (and a buzz) after each: lift the finger when the right one is gone. |
 
 While you are typing a word, the strip above shows suggestions instead of your
