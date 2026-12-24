@@ -4,6 +4,18 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — "blockchain" keeps its C (`0.1.57`)
+
+A low tap on c after a finished word is read as the space bar, so "blockchain"
+came out as "block hain": the dictionary has no "blockchain" to say otherwise.
+When what follows only makes sense with the letter ("hain" is no word, "chain"
+is), the keyboard now takes its space back and joins the word. And deleting a
+wrong guess settles it: the same tap again types the key that was touched.
+Both apply only to the keyboard's own guess, never to a space you typed.
+
+In a password or private field, a key is now always itself: the word-based
+reading of a tap is off there.
+
 ### Keyboard — typed letters no longer reach the system log
 
 When a tap near an edge was read as the key beside it, the keyboard wrote both

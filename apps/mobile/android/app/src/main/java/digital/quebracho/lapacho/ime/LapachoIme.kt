@@ -143,6 +143,8 @@ class LapachoIme : InputMethodService() {
     // Where on its key the last press landed, as fractions of its width and
     // height; see [meantKey].
     private var tapAt = 0.5f to 0.5f
+    // The last tap read as another key, until it is settled; see [TapGuess].
+    private var guess: TapGuess? = null
     // Long-press alternates: [BASE_LONG_PRESS] plus what the dictionaries
     // of the layout on screen add (ñ comes from Spanish's).
     private var longPress: Map<String, String> = BASE_LONG_PRESS
@@ -276,6 +278,7 @@ class LapachoIme : InputMethodService() {
         // `restarting` on the same field: resetting there threw the user
         // back to the letters after every digit typed on the numbers layer.
         if (!restarting) {
+            guess = null
             shift = Shift.OFF
             if (::layerToggle.isInitialized) setLayer(initialLayer(info?.inputType ?: 0))
         }
@@ -629,6 +632,8 @@ class LapachoIme : InputMethodService() {
     /** Where every key's text goes: the search query while searching, else the field. */
     private fun output(text: String) {
         if (!searching) {
+            // Anything but a letter ends the word.
+            if (text.singleOrNull()?.isLetter() != true) settleGuess(finished = true)
             val swap = autoSpace && text in CLOSING_MARKS &&
                 currentInputConnection?.getTextBeforeCursor(1, 0) == " "
             if (swap) currentInputConnection?.deleteSurroundingText(1, 0)
@@ -645,6 +650,7 @@ class LapachoIme : InputMethodService() {
     private fun backspace() {
         if (!searching) {
             autoSpace = false
+            guess?.onDelete(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty())
             currentInputConnection?.deleteSurroundingText(1, 0)
             refreshStripSoon()
             return
@@ -676,6 +682,7 @@ class LapachoIme : InputMethodService() {
         val pool = searchPool
         if (pool == null) {
             autoSpace = false
+            settleGuess(finished = true)
             commitText("\n")
             refreshStrip()
             return
@@ -1228,20 +1235,43 @@ class LapachoIme : InputMethodService() {
     /**
      * A letter key, read as the key the finger meant when it landed near an
      * edge and the word it continues says so; see [meantKey]. Only the
-     * letter rows' bottom one sits over the space bar.
+     * letter rows' bottom one sits over the space bar. In a private field a
+     * key is always itself: a password is not a dictionary word, and a letter
+     * swapped behind the dots is one nobody can see.
      */
     private fun typeMeant(key: String, left: String?, right: String?, overSpace: Boolean) {
-        if (searching || layer != Layer.LETTERS || key.length != 1) return type(shifted(key))
+        if (searching || privateField || layer != Layer.LETTERS || key.length != 1) return type(shifted(key))
         val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
-        val p = predictor
-        val meant = meantKey(
+        val meant = if (guess?.refuses(word, key[0]) == true) key[0] else meantKey(
             word, key[0], tapAt.first, tapAt.second,
             left?.singleOrNull(), right?.singleOrNull(), overSpace,
-            isPrefix = { p.knows(it) || p.suggest(it, 1u).isNotEmpty() },
-            knows = p::knows,
+            isPrefix = ::isPrefix,
+            knows = predictor::knows,
         )
-        if (meant == key[0]) return type(shifted(key))
-        if (meant == ' ') output(" ") else type(shifted(meant.toString()))
+        if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()), shifted(key))
+        if (meant == ' ') return output(" ")
+        type(shifted(meant.toString()))
+        settleGuess(finished = false)
+    }
+
+    private fun isPrefix(s: String): Boolean = predictor.let { it.knows(s) || it.suggest(s, 1u).isNotEmpty() }
+
+    /**
+     * Takes a guessed space back once what follows says it was a letter:
+     * "block hain" becomes "blockchain". It only ever undoes the keyboard's
+     * own guess, never a space the user typed.
+     */
+    private fun settleGuess(finished: Boolean) {
+        val pending = guess ?: return
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(2 * WORD_LOOKBEHIND, 0)?.toString() ?: return
+        val whole = pending.joined(before, finished, ::isPrefix, predictor::knows) ?: return
+        guess = null
+        ic.beginBatchEdit()
+        // The word as typed is [whole] without its letter; the space makes up for it.
+        ic.deleteSurroundingText(whole.length, 0)
+        commitText(whole)
+        ic.endBatchEdit()
     }
 
     private fun type(key: String) {
