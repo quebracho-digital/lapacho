@@ -166,6 +166,50 @@ the same for everyone — see `docs/DICTIONARIES.md#phrases`. The half that
 learns is *not* adopted; a way to have it without the objection above is
 proposed in [Learning mode](#learning-mode--a-keyboard-that-learns-only-while-it-is-red-proposed).
 
+**Since then (2026-12-24).** The maintainer adopted a mode that learns *where*
+taps land, not what they say: see the next entry. A model of words is still
+rejected.
+
+---
+
+## Learning where taps land (adopted)
+
+|  |  |
+|---|---|
+| **Adopted** | 2026-12-24, by the maintainer, for `0.1.57` |
+| **Rejected on the way** | The camera or a sensor for the eye's angle; drawn keys that change size; logging taps to analyse later |
+
+**Why.** Bigger keys, a wider space bar, undo and reading a tap by its word did
+not stop the maintainer from missing the same keys. The misses are steady, so
+they can be measured.
+
+**What it is.** The angle the eye sees a key at, and the roll of a thumb, are a
+constant offset between the key and its taps. Averaging the taps gives it;
+no camera needed. The border between two keys then goes to the midpoint of
+their learned centres, within a quarter of a key. The drawing never moves:
+a key that visibly shifts undoes what the fingers know.
+
+**Why this is not the model rejected above.** What is stored is, per key and per
+pair of keys confused, a count and four sums. Addition does not keep order, so
+two texts with the same letters, tapped alike, leave the same file byte for
+byte; a test checks that. Taps wait in memory until the word ends and is one the
+dictionary or the taught words have, so a password typed in an ordinary field
+leaves nothing unless it is itself such a word, and then only its letter counts.
+The file is written at least 50 taps at a time, because two copies a word apart
+would give that word's letters.
+
+**What it does reveal**, and the screen that turns it on says so: how often each
+letter was typed while the mode was on. That is why it is off by default, asks,
+shows a bar no skin can hide, ends after 7 days, and can be read in full and
+deleted.
+
+**Evidence so far:** a simulated typist with five biased keys, 6 000 dictionary
+words: misreads on those keys go from 2 492 to 355 of 16 952 taps; on the
+others, from 49 to 112, under 2 % of any key's taps. No real hand yet.
+
+**When to reopen.** If it does not help the maintainer's own typing after a
+week, take it out: it costs a weaker promise.
+
 ---
 
 ## Learning mode — a keyboard that learns only while it is red (proposed)

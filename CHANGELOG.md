@@ -4,6 +4,23 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — it can learn where your taps land (`0.1.57`)
+
+**Learn my taps**, in the app: off by default, on for 7 days after a screen
+that says what is stored and asks. While it is on, the keyboard measures how
+far from each key's centre your finger lands and moves the invisible border
+between keys to match; the drawn keys stay put. The angle you see the phone
+at and the way your thumb rolls show up as a steady offset per key, so no
+camera or sensor is involved. A key starts to move after 30 taps, and never by
+more than a quarter of a key.
+
+What is stored, on the phone only: per key, and per pair of keys mixed up, a
+count, the average offset and the spread. Never text, words, order or times,
+and nothing from password or private fields. The app shows all of it, pauses
+it and deletes it; a red bar over the keyboard says it is on. This changes
+what Lapacho promises: with the mode on, it does keep how often each letter
+was typed. See `docs/DECISIONS.md`.
+
 ### Keyboard — "blockchain" keeps its C (`0.1.57`)
 
 A low tap on c after a finished word is read as the space bar, so "blockchain"

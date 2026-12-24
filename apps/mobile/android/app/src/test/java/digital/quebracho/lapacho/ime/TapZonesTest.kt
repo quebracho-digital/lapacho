@@ -1,0 +1,229 @@
+package digital.quebracho.lapacho.ime
+
+import java.io.File
+import java.util.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TapZonesTest {
+    private val rows = listOf("qwertyuiop", "asdfghjklñ", "zxcvbnm")
+    private val boxes = rows.flatMapIndexed { r, row ->
+        row.mapIndexed { i, c -> KeyBox(c, (if (r == 2) 150f else 0f) + i * 100f, r * 140f, 100f, 140f) }
+    }
+    private fun box(c: Char) = boxes.first { it.key == c }
+
+    /** Types [text] on the learning keyboard, every tap [dx], [dy] keys off centre. */
+    private fun learn(text: String, zones: TapZones = TapZones(), dx: Float = 0.1f, dy: Float = 0.1f, knows: (String) -> Boolean = { true }): TapZones {
+        val word = TapWord()
+        for (w in text.split(" ")) {
+            for (c in w) word.typed(c, dx, dy)
+            zones.add("P", word.finished(w, knows))
+            word.space(dy)
+        }
+        return zones
+    }
+
+    private fun TapWord.typed(c: Char, dx: Float, dy: Float) = box(c).let {
+        typed(c, it.left + (0.5f + dx) * it.width, it.top + (0.5f + dy) * it.height, boxes)
+    }
+
+    // --- What is stored ---
+
+    @Test fun theFileHoldsOnlyNumbersPerKey() {
+        val zones = learn("mi clave secreta es perro verde")
+        assertTrue(zones.count() > 0)
+        val line = Regex("""k P [a-zñ_]( -?\d+){5}|m P [a-zñ] [a-zñ]( -?\d+){5}""")
+        for (l in zones.write().trim().lines()) assertTrue(l, line.matches(l))
+        for (w in listOf("mi", "clave", "secreta", "perro", "verde")) assertFalse(w, w in zones.write() || w in zones.report())
+    }
+
+    /** The same letters as other words, in another order, leave the same file byte for byte: it cannot tell what was typed. */
+    @Test fun differentTextsWithTheSameLettersLeaveTheSameFile() {
+        val one = learn("roma pesa caso").write()
+        assertTrue(one.isNotEmpty())
+        assertEquals(one, learn("saco amor sepa").write())
+        assertEquals(one, learn("cosa apes mora").write())
+    }
+
+    @Test fun aWordTheKeyboardDoesNotKnowLeavesNothing() {
+        assertTrue(learn("hunter perez", knows = { false }).isEmpty())
+        // One unknown word among known ones takes only itself out.
+        assertEquals(learn("hola").write().lines().count { it.startsWith("k P h") }, 1)
+        assertFalse(learn("hola wxk", knows = { it == "hola" }).write().contains("k P w"))
+    }
+
+    @Test fun aWordNotTypedKeyByKeyLeavesNothing() {
+        val word = TapWord()
+        for (c in "hol") word.typed(c, 0f, 0f)
+        assertTrue(word.finished("hola", { true }).isEmpty()) // completed from the strip
+        for (c in "hola") word.typed(c, 0f, 0f)
+        word.clear()
+        assertTrue(word.finished("hola", { true }).isEmpty())
+    }
+
+    /** "hol" finished from the strip, then "va": the first word's letters must not spoil, or join, the second. */
+    @Test fun aNewWordStartsClean() {
+        val word = TapWord()
+        for (c in "hol") word.typed(c, 0f, 0f)
+        word.startWord()
+        for (c in "va") word.typed(c, 0f, 0f)
+        assertEquals("va", word.finished("va", { true }).joinToString("") { it.key.toString() })
+    }
+
+    @Test fun finishingForgetsTheWord() {
+        val word = TapWord()
+        for (c in "hola") word.typed(c, 0f, 0f)
+        assertEquals(4, word.finished("hola", { true }).size)
+        assertTrue(word.finished("hola", { true }).isEmpty())
+    }
+
+    @Test fun whatIsWrittenReadsBackTheSame() {
+        val zones = learn("hola como va", dx = -0.123f, dy = 0.3f)
+        assertTrue(zones.count() > 0)
+        assertEquals(zones.write(), TapZones.read(zones.write()).write())
+        assertTrue(TapZones.read("garbage\nk P\nk P a x y\nm P a b 1 2 3").isEmpty())
+        val sum = TapZones().apply { add(zones); add(zones) }
+        assertEquals(2 * zones.count(), sum.count())
+    }
+
+    // --- Misses ---
+
+    @Test fun aLetterDeletedForItsNeighbourIsAMiss() {
+        val word = TapWord()
+        word.typed('c', 0f, 0f)
+        word.typed('p', -0.4f, 0f)
+        word.deleted()
+        for (c in "omo") word.typed(c, 0f, 0f)
+        val taps = word.finished("como", { true })
+        val miss = taps.single { it.insteadOf != null }
+        assertEquals('p', miss.insteadOf)
+        assertEquals('o', miss.key)
+        assertEquals(0.6f, miss.dx, 0.001f) // measured from the key that was meant
+        assertEquals(5, taps.size)
+    }
+
+    @Test fun aLetterDeletedForAFarOneIsAChangeOfMind() {
+        val word = TapWord()
+        word.typed('q', 0f, 0f)
+        word.deleted()
+        for (c in "como") word.typed(c, 0f, 0f)
+        assertTrue(word.finished("como", { true }).none { it.insteadOf != null })
+    }
+
+    // --- The zones ---
+
+    private fun TapZones.readAt(c: Char, dx: Float, dy: Float, word: String = "", overSpace: Boolean = false, fits: (String) -> Boolean = { true }) =
+        box(c).let { read("P", word, it, it.left + (0.5f + dx) * it.width, it.top + (0.5f + dy) * it.height, boxes, overSpace, fits, fits) }
+
+    @Test fun withFewTapsTheKeysAreWhereTheyAreDrawn() {
+        val few = learn("oooo", dx = 0.3f)
+        for (b in boxes) for (d in listOf(-0.49f, 0f, 0.49f)) {
+            assertEquals(b.key, few.readAt(b.key, d, 0f))
+            assertEquals(b.key, few.readAt(b.key, 0f, d))
+        }
+    }
+
+    @Test fun aSteadyOffsetMovesTheBorder() {
+        val zones = TapZones()
+        repeat(200) { learn("o", zones, dx = 0.35f, dy = 0f) }
+        assertEquals('o', zones.readAt('p', -0.45f, 0f)) // just past the drawn border
+        assertEquals('p', zones.readAt('p', -0.2f, 0f)) // well inside p
+        assertEquals('q', zones.readAt('q', 0.45f, 0f)) // nowhere near o
+        // Another shape of keyboard has learned nothing.
+        val p = box('p')
+        assertEquals('p', zones.read("L", "", p, p.left + 5f, 70f, boxes, false, { true }, { true }))
+    }
+
+    @Test fun theBorderMovesUpAndDownToo() {
+        val zones = TapZones()
+        repeat(200) { learn("e", zones, dx = 0f, dy = 0.4f) } // meant for e, landing low
+        assertEquals('e', zones.readAt('d', 0f, -0.45f))
+        assertEquals('d', zones.readAt('d', 0f, 0f))
+    }
+
+    @Test fun theShiftIsCapped() {
+        val zones = TapZones()
+        repeat(500) { learn("op", zones, dx = 0.9f, dy = 0f) }
+        assertEquals('p', zones.readAt('p', 0f - 0.5f + TapZones.CAP + 0.02f, 0f))
+    }
+
+    @Test fun aMovedBorderNeverTurnsALetterThatFitsIntoOneThatDoesNot() {
+        val zones = TapZones()
+        repeat(200) { learn("o", zones, dx = 0.35f, dy = 0f) }
+        assertEquals('p', zones.readAt('p', -0.45f, 0f, word = "tiem", fits = { it == "tiemp" }))
+    }
+
+    // --- Does it help? ---
+
+    /**
+     * A typist whose thumbs miss the same way every time (the angle the eye
+     * sees the key at), typing real words: the keys they miss are read right
+     * more often after learning, and no other key gets worse.
+     */
+    @Test fun aBiasedTypistMissesLess() {
+        val dict = File("src/main/assets/dict/es.txt").readLines().filter { !it.startsWith("#") }
+            .map { it.substringBefore(' ') }.filter { w -> w.all { c -> boxes.any { it.key == c } } }.take(5000)
+        val known = dict.toHashSet()
+        val prefixes = HashSet<String>().apply { for (w in dict) for (n in 1..w.length) add(w.take(n)) }
+        val bias = mapOf('o' to (0.35f to 0.1f), 'i' to (0.3f to 0f), 'e' to (0f to 0.4f), 'n' to (0.3f to 0f), 'a' to (0.1f to -0.35f))
+        val zones = TapZones()
+
+        /** Where a finger going for [c] lands. */
+        fun aim(c: Char, r: Random): Pair<Float, Float> {
+            val b = box(c)
+            val (bx, by) = bias[c] ?: (0f to 0f)
+            return b.left + b.width * (0.5f + bx + 0.17f * r.nextGaussian().toFloat()) to
+                b.top + b.height * (0.5f + by + 0.17f * r.nextGaussian().toFloat())
+        }
+        fun type(z: TapZones, before: String, at: Pair<Float, Float>): Char? {
+            val landed = boxes.firstOrNull { it.holds(at.first, at.second) } ?: return null
+            return z.read("P", before, landed, at.first, at.second, boxes, false, { it in prefixes }, { it in known })
+        }
+        /** Misreads and taps per key over the same 6000 words. */
+        fun misses(z: TapZones): Pair<Map<Char, Int>, Map<Char, Int>> {
+            val r = Random(7)
+            val wrong = HashMap<Char, Int>()
+            val all = HashMap<Char, Int>()
+            repeat(6000) {
+                val w = dict[(r.nextDouble() * r.nextDouble() * dict.size).toInt()]
+                for ((i, c) in w.withIndex()) {
+                    val got = type(z, w.take(i), aim(c, r)) ?: continue
+                    all.merge(c, 1, Int::plus)
+                    if (got != c) wrong.merge(c, 1, Int::plus)
+                }
+            }
+            return wrong to all
+        }
+
+        val (before, taps) = misses(TapZones())
+        val r = Random(1)
+        repeat(3000) {
+            val w = dict[(r.nextDouble() * r.nextDouble() * dict.size).toInt()]
+            val word = TapWord()
+            for ((i, c) in w.withIndex()) {
+                // Wrong letters are deleted and tried again, until the right one.
+                while (true) {
+                    val at = aim(c, r)
+                    val got = type(zones, w.take(i), at) ?: continue
+                    word.typed(got, at.first, at.second, boxes)
+                    if (got == c) break
+                    word.deleted()
+                }
+            }
+            zones.add("P", word.finished(w) { it in known })
+        }
+        val (after, _) = misses(zones)
+
+        val biasedBefore = bias.keys.sumOf { before[it] ?: 0 }
+        val biasedAfter = bias.keys.sumOf { after[it] ?: 0 }
+        println("biased keys: $biasedBefore -> $biasedAfter of ${bias.keys.sumOf { taps[it] ?: 0 }}; others: " +
+            "${before.filterKeys { it !in bias }.values.sum()} -> ${after.filterKeys { it !in bias }.values.sum()}")
+        assertTrue("$biasedBefore -> $biasedAfter", biasedAfter < biasedBefore * 0.6)
+        for (c in taps.keys - bias.keys) {
+            val worse = ((after[c] ?: 0) - (before[c] ?: 0)) / taps.getValue(c).toFloat()
+            assertTrue("$c: ${before[c]} -> ${after[c]} of ${taps[c]}", worse < 0.02f)
+        }
+    }
+}

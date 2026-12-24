@@ -443,7 +443,11 @@ What to work on, in order. The sections below hold the detail.
     table (`buen ` → *día*, `gracias por ` → *todo*), ahead of the clips; a tap
     chains to the next. `assets/phrases/{es,en}.txt`, one or two words of
     context, no learning. Format: `docs/DICTIONARIES.md#phrases`.
-  - [ ] **Learning mode** (proposed, undecided) — personal word pairs recorded
+  - [x] **Tap zones** (`0.1.57`) — an opt-in, 7-day mode that learns where the
+    user's taps land on each key and moves the invisible borders. Tuned on a
+    simulated typist only: `MIN_TAPS`, `CAP` and `MISS_WEIGHT` want a look
+    against a real one.
+  - [ ] **Learning mode for phrases** (proposed, undecided) — personal word pairs recorded
     only while the keyboard is visibly red; design and open questions in
     `docs/DECISIONS.md`.
   - [x] **Swipe typing** — `Predictor::swipe` (SHARK2, location channel)

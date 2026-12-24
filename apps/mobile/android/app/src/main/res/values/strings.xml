@@ -121,4 +121,27 @@
     <string name="skin_remove">Back to the default look</string>
     <string name="skin_added">Skin in use. Open the keyboard again to see it.</string>
     <string name="skin_removed">Default look back.</string>
+
+    <!-- Learning mode: where the taps land -->
+    <string name="taps">Learn my taps</string>
+    <string name="taps_header">Learn my taps\n\n%1$s\nTaps counted: %2$d</string>
+    <string name="taps_off">Off. Keys already learned keep their zones.</string>
+    <string name="taps_on">On until %1$s.</string>
+    <string name="taps_paused">Paused. It would end on %1$s.</string>
+    <string name="taps_start">Turn on for 7 days…</string>
+    <string name="taps_pause">Pause</string>
+    <string name="taps_resume">Resume</string>
+    <string name="taps_see">See what it learned</string>
+    <string name="taps_delete">Delete all</string>
+    <string name="taps_delete_message">Every number is deleted, the mode is turned off and the keys go back to where they are drawn.</string>
+    <string name="taps_confirm_title">Learn where your taps land?</string>
+    <string name="taps_confirm">For 7 days the keyboard measures how far from each key\'s centre your finger lands, and moves the invisible border between keys to match. The drawn keys do not move.\n\nStored, on this phone only: for each key, and each pair of keys you mix up, how many taps, their average offset and their spread. The counts show how often you use each letter.\n\nNever stored: text, words, the order of the keys or the time. Only words the dictionary or your learned words already have are counted. Password and private fields are left out.\n\nA red bar over the keyboard shows it is on. It turns itself off after 7 days, and you can pause it, see it or delete it here at any time.</string>
+    <string name="taps_confirm_yes">Turn on</string>
+    <string name="taps_none">Nothing yet. A key starts to move after 30 taps, and the keyboard saves them 50 at a time.</string>
+    <string name="taps_legend">key ×taps, average offset right and down, ± spread, in % of a key. p→o: typed p, meant o. _ is the space bar.</string>
+    <string name="taps_share">Share…</string>
+    <string name="taps_share_title">Share these numbers?</string>
+    <string name="taps_share_message">This is exactly what goes to the app you pick next:</string>
+    <string name="taps_bar_on">● Learning your taps · no text is stored</string>
+    <string name="taps_bar_paused">⏸ Learning paused</string>
 </resources>

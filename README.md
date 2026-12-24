@@ -194,13 +194,15 @@ also carry a `.dict.sha256` next to each one, which is not a dictionary and
 is refused with *Not a Lapacho dictionary*.
 
 **It only learns what it is handed.** The dictionary is fixed and identical
-for everyone who has it; nothing typed is stored, counted or modelled. The one
-exception is deliberate: hold a word the dictionary does not know and a chip
+for everyone who has it; nothing typed is stored, counted or modelled, with two
+exceptions, both deliberate. The first: hold a word the dictionary does not know and a chip
 offers to learn it, one word per press. What is kept is that word and nothing
 around it, in an encrypted list the app shows in full and can forget entry by
-entry. There is no background language model, and dictionaries for other
+entry. The second, off by default and off again after 7 days: *Learn my taps*
+measures where your finger lands on each key, as counts and averages per key,
+never the text. There is no background language model, and dictionaries for other
 languages are imported from a file rather than downloaded — the keyboard has
-no network permission and is not getting one. The reasoning for all three is
+no network permission and is not getting one. The reasoning is
 in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 **The interface is in English and Spanish**, separately from the dictionaries:

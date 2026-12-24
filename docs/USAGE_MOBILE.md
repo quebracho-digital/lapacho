@@ -45,7 +45,7 @@ keyboards → Lapacho** (the exact path varies by manufacturer).
 
 Android warns that the keyboard "may be able to collect all the text you
 type". It shows that for every third-party keyboard. Lapacho stores copied
-clips, never your keystrokes, and cannot send anything anywhere.
+clips, never the text you type, and cannot send anything anywhere.
 
 To switch keyboards, tap the keyboard icon in the navigation bar while typing
 (or long-press the space bar on some phones) and pick Lapacho.
@@ -265,12 +265,34 @@ like any other word, first among its kin.
 
 **WORDS** in the app lists every word you taught it, in full. Tap one to
 forget it, or **Forget all** to empty the list; the dictionary that came
-with the app is not touched. That list is the whole of what the keyboard has
-learned about you — which is the point of teaching it one word at a time
+with the app is not touched. That list is every word the keyboard has
+learned from you — which is the point of teaching it one word at a time
 instead of letting it watch.
 
 Words the classifier reads as a password or a token are never offered for
 learning: a learned word comes back as a suggestion, and a secret must not.
+
+## Learning where your taps land
+
+If you keep missing the same keys, **LEARN MY TAPS** in the app can help. It is
+off until you turn it on, and asks first, on a screen that says what is kept.
+
+While it is on, a red bar sits over the keyboard (tap it to get to these
+settings) and the keyboard measures how far from each key's centre your finger
+lands. After 30 taps on a key it starts moving the invisible border with the
+keys around it, by a quarter of a key at most. The keys you see never move.
+
+- **Kept, on this phone only:** for each key, and each pair of keys you mix up,
+  how many taps, their average offset and their spread. The counts show how
+  often you type each letter.
+- **Never kept:** text, words, the order of the keys, or the time. Only words
+  the keyboard already knows are counted, once finished; password and private
+  fields, never (the bar turns grey there).
+- **It ends by itself after 7 days.** What it learned stays in use.
+
+In the same place: **See what it learned** shows every number, and can share
+them if you ask, after showing you the exact text; **Pause**; and **Delete
+all**, which also turns it off and puts the keys back where they are drawn.
 
 ## Passwords and other secrets
 
@@ -384,9 +406,11 @@ thumbnail come out black.
 - No internet permission: nothing can leave the phone.
 - History encrypted at rest (AES-256-GCM, key in the Android Keystore).
 - Excluded from Google backup.
-- Keystrokes are never recorded; only copied clips are. Suggestions are
+- The text you type is never recorded; only copied clips are. Suggestions are
   looked up in a fixed dictionary and nothing about them is stored — except
   the words you explicitly teach it, which the app lists and can forget.
+- *Learn my taps*, only if you turn it on, keeps counts and average offsets per
+  key for as long as you want them: how often you type each letter, never what.
 - Secrets are never stored and never displayed.
 - Dictation is a separate app with the microphone and no network; the
   keyboard has neither.

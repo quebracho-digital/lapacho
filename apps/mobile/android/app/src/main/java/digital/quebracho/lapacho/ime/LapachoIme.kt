@@ -66,6 +66,8 @@ import digital.quebracho.lapacho.isMasked
 import digital.quebracho.lapacho.ClipboardItem
 import digital.quebracho.lapacho.HISTORY_MAX
 import digital.quebracho.lapacho.History
+import digital.quebracho.lapacho.TapLearning
+import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.Sensitivity
 import digital.quebracho.lapacho.isSecret
 import digital.quebracho.lapacho.loadPhrases
@@ -145,6 +147,14 @@ class LapachoIme : InputMethodService() {
     private var tapAt = 0.5f to 0.5f
     // The last tap read as another key, until it is settled; see [TapGuess].
     private var guess: TapGuess? = null
+    // The learning mode, see [TapStore]: what it knows, read on every show,
+    // and what this keyboard has added since, not written yet. The word being
+    // typed is only ever in [tapWord].
+    private lateinit var tapStore: TapStore
+    private var taps = TapLearning()
+    private var learned = TapZones()
+    private val tapWord = TapWord()
+    private lateinit var learningBar: TextView
     // Long-press alternates: [BASE_LONG_PRESS] plus what the dictionaries
     // of the layout on screen add (ñ comes from Spanish's).
     private var longPress: Map<String, String> = BASE_LONG_PRESS
@@ -183,6 +193,7 @@ class LapachoIme : InputMethodService() {
         // Same DB the companion writes to (app-private storage, shared by
         // both processes under this app's UID) — no IPC needed to read it.
         repo = History(applicationContext)
+        tapStore = TapStore(filesDir)
     }
 
     /**
@@ -219,6 +230,22 @@ class LapachoIme : InputMethodService() {
             )
         }
 
+        // Not one of the skin's blocks: no skin can hide that the mode is on.
+        learningBar = TextView(this).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, LEARNING_TEXT_DP)
+            setOnClickListener {
+                startActivity(
+                    Intent(this@LapachoIme, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(MainActivity.EXTRA_TAPS, true),
+                )
+            }
+        }
+        root.addView(learningBar)
+        showLearning()
         pasteStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         keyRows = swipeRows()
         // Every block is built, so the code that updates one never checks;
@@ -253,6 +280,7 @@ class LapachoIme : InputMethodService() {
         // after a Force Stop of either process, this must still show the
         // last items the companion saved.
         privateField = info != null && isPrivateField(info.inputType, info.imeOptions)
+        loadTaps()
         // A dictionary imported or removed in the companion since the last
         // show: new words, and possibly new keys to hold. Before the layer
         // is drawn below, so the hints are the new ones.
@@ -279,6 +307,7 @@ class LapachoIme : InputMethodService() {
         // back to the letters after every digit typed on the numbers layer.
         if (!restarting) {
             guess = null
+            tapWord.clear()
             shift = Shift.OFF
             if (::layerToggle.isInitialized) setLayer(initialLayer(info?.inputType ?: 0))
         }
@@ -307,7 +336,52 @@ class LapachoIme : InputMethodService() {
         searchPool = null
         emojiSearch = false
         clips = emptyList()
+        saveTaps()
         super.onFinishInputView(finishingInput)
+    }
+
+    /** The learning mode as the app left it: turned on, paused, deleted, or over. */
+    private fun loadTaps() {
+        val now = tapStore.load()
+        // Another week, or none: what was learned in the last one is not its.
+        if (now.until != taps.until) learned = TapZones()
+        taps = now
+        showLearning()
+    }
+
+    /**
+     * Written when the keyboard goes away, and only [SAVE_TAPS] taps at a
+     * time: two copies of the file a word apart would spell its letters.
+     */
+    private fun saveTaps() {
+        tapWord.clear()
+        if (learned.count() < SAVE_TAPS) return
+        tapStore.merge(taps.until, learned)
+        learned = TapZones()
+    }
+
+    private fun learning() = taps.learnsIn(privateField, System.currentTimeMillis())
+
+    /** The bar over the keyboard while the mode runs; it says so too when a private field or the user pauses it. */
+    private fun showLearning() {
+        val running = taps.isRunning(System.currentTimeMillis())
+        learningBar.visibility = if (running) View.VISIBLE else View.GONE
+        val on = learning()
+        learningBar.text = strings.getString(if (on) R.string.taps_bar_on else R.string.taps_bar_paused)
+        learningBar.setBackgroundColor(if (on) LEARNING_COLOR else KEY_COLOR)
+    }
+
+    /** The word before the cursor just ended: its taps count if it is a word the keyboard knows. */
+    private fun learnWord() {
+        if (!learning()) return tapWord.clear()
+        val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
+        learned.add(profile(), tapWord.finished(word, predictor::knows))
+    }
+
+    /** The keyboard's shape: how the phone is held, and its letter rows. */
+    private fun profile(): String {
+        val side = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        return (if (side) "L:" else "P:") + letterRows().joinToString("/") { it.joinToString("") }
     }
 
     private class Clip(val text: String, val sensitivity: Sensitivity)
@@ -633,7 +707,10 @@ class LapachoIme : InputMethodService() {
     private fun output(text: String) {
         if (!searching) {
             // Anything but a letter ends the word.
-            if (text.singleOrNull()?.isLetter() != true) settleGuess(finished = true)
+            if (text.singleOrNull()?.isLetter() != true) {
+                settleGuess(finished = true)
+                learnWord()
+            }
             val swap = autoSpace && text in CLOSING_MARKS &&
                 currentInputConnection?.getTextBeforeCursor(1, 0) == " "
             if (swap) currentInputConnection?.deleteSurroundingText(1, 0)
@@ -651,6 +728,7 @@ class LapachoIme : InputMethodService() {
         if (!searching) {
             autoSpace = false
             guess?.onDelete(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty())
+            tapWord.deleted()
             currentInputConnection?.deleteSurroundingText(1, 0)
             refreshStripSoon()
             return
@@ -663,6 +741,7 @@ class LapachoIme : InputMethodService() {
     private fun backspaceWord() {
         if (!searching) {
             autoSpace = false
+            tapWord.clear()
             val ic = currentInputConnection ?: return
             ic.deleteSurroundingText(wordDeleteLength(ic.getTextBeforeCursor(WORD_LOOKBEHIND, 0) ?: ""), 0)
             refreshStrip()
@@ -683,6 +762,7 @@ class LapachoIme : InputMethodService() {
         if (pool == null) {
             autoSpace = false
             settleGuess(finished = true)
+            learnWord()
             commitText("\n")
             refreshStrip()
             return
@@ -1030,7 +1110,7 @@ class LapachoIme : InputMethodService() {
                 val alternates = longPress[c]
                 // Shift is read when the key is typed, not when it was drawn.
                 addView(
-                    keyButton(c, 1f, alternates) { typeMeant(c, keys.getOrNull(i - 1), keys.getOrNull(i + 1), withShift) }.also { key ->
+                    keyButton(c, 1f, alternates) { typeMeant(c, withShift) }.also { key ->
                         // What a swipe reads the key as; see [swipeRows].
                         if (c.length == 1 && c[0].isLetter()) key.tag = c[0]
                         // Shifted too, so the hint on the key says what the row will
@@ -1234,24 +1314,46 @@ class LapachoIme : InputMethodService() {
 
     /**
      * A letter key, read as the key the finger meant when it landed near an
-     * edge and the word it continues says so; see [meantKey]. Only the
+     * edge and the word it continues says so; see [meantKey] and, for the
+     * borders the learning mode moved, [TapZones.read]. Only the
      * letter rows' bottom one sits over the space bar. In a private field a
      * key is always itself: a password is not a dictionary word, and a letter
      * swapped behind the dots is one nobody can see.
      */
-    private fun typeMeant(key: String, left: String?, right: String?, overSpace: Boolean) {
+    private fun typeMeant(key: String, overSpace: Boolean) {
         if (searching || privateField || layer != Layer.LETTERS || key.length != 1) return type(shifted(key))
         val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
-        val meant = if (guess?.refuses(word, key[0]) == true) key[0] else meantKey(
-            word, key[0], tapAt.first, tapAt.second,
-            left?.singleOrNull(), right?.singleOrNull(), overSpace,
-            isPrefix = ::isPrefix,
-            knows = predictor::knows,
+        val boxes = letterBoxes()
+        val landed = boxes.firstOrNull { it.key == key[0] } ?: return type(shifted(key))
+        val x = landed.left + tapAt.first * landed.width
+        val y = landed.top + tapAt.second * landed.height
+        val meant = if (guess?.refuses(word, key[0]) == true) key[0] else taps.zones.read(
+            profile(), word, landed, x, y, boxes, overSpace, isPrefix = ::isPrefix, knows = predictor::knows,
         )
         if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()), shifted(key))
-        if (meant == ' ') return output(" ")
+        if (meant == ' ') {
+            output(" ")
+            // From the space bar's centre, a row below.
+            if (learning()) tapWord.space(tapAt.second - 1.5f)
+            return
+        }
+        // The last word ended some other way (picked from the strip, swiped).
+        if (word.isEmpty()) tapWord.startWord()
+        if (learning()) tapWord.typed(meant, x, y, boxes)
         type(shifted(meant.toString()))
         settleGuess(finished = false)
+    }
+
+    /** Every letter key on screen; see [TapZones]. */
+    private fun letterBoxes(): List<KeyBox> = buildList {
+        for (r in 0 until keyRows.childCount) {
+            val row = keyRows.getChildAt(r) as? ViewGroup ?: continue
+            for (k in 0 until row.childCount) {
+                val key = row.getChildAt(k)
+                val c = key.tag as? Char ?: continue
+                add(KeyBox(c, (row.left + key.left).toFloat(), row.top.toFloat(), key.width.toFloat(), key.height.toFloat()))
+            }
+        }
     }
 
     private fun isPrefix(s: String): Boolean = predictor.let { it.knows(s) || it.suggest(s, 1u).isNotEmpty() }
@@ -1421,7 +1523,7 @@ class LapachoIme : InputMethodService() {
                     holdToOpen(this, LONG_PRESS_MS, onHold = { showMore(this) }, onTap = { type(",") })
                 },
             )
-            addView(keyButton(strings.getString(R.string.key_space), 4.7f) { output(" ") })
+            addView(keyButton(strings.getString(R.string.key_space), 4.7f) { output(" "); if (learning()) tapWord.space(tapAt.second - 0.5f) })
             addView(keyButton(".", 1f, PUNCT_ALTERNATES) { type(".") })
             addView(keyButton("↵", 1.2f) { enter() })
         }
@@ -1450,8 +1552,8 @@ class LapachoIme : InputMethodService() {
          * bottom row once [word] is complete ("hola" + a low b is "hola "),
          * or the neighbour beside it ("c" + p on its left edge is "co").
          *
-         * ponytail: fixed edge bands and a yes/no prefix test, no touch
-         * model; a per-user offset learned from backspaces would go here.
+         * ponytail: fixed edge bands and a yes/no prefix test; where the
+         * keys' borders are for this user is [TapZones]'s to say.
          */
         fun meantKey(
             word: String,
@@ -1538,6 +1640,10 @@ class LapachoIme : InputMethodService() {
         private const val ALTERNATES_TIMEOUT_MS = 5_000L
         /** Shorter than a pause between words, longer than between fast keys. */
         private const val STRIP_DEBOUNCE_MS = 80L
+        /** Taps the learning mode gathers before it writes them; see [saveTaps]. */
+        private const val SAVE_TAPS = 50
+        private const val LEARNING_TEXT_DP = 12f
+        private const val LEARNING_COLOR = 0xFFB71C1C.toInt()
         private const val TAG = "LapachoIme"
         private const val TOP_N = 20
         private const val SUGGESTIONS = 3
