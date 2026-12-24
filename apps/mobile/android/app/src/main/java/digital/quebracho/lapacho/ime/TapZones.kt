@@ -122,12 +122,14 @@ class TapZones {
     /**
      * Which key a tap at [x], [y] on [landed] meant: the key whose learned
      * zone holds it, then [meantKey] on where in that zone it is. A moved
-     * border never trades a letter that continues the word for one that does not.
+     * border never trades a letter that continues the word for one that does not,
+     * and in the [CENTRE] of a drawn key nothing here applies: it is that key.
      */
     fun read(
         profile: String, word: String, landed: KeyBox, x: Float, y: Float, boxes: List<KeyBox>, overSpace: Boolean,
         isPrefix: (String) -> Boolean, knows: (String) -> Boolean, prior: LetterPrior? = null,
     ): Char {
+        if (abs(landed.dx(x)) <= CENTRE && abs(landed.dy(y)) <= CENTRE) return landed.key
         val off = HashMap<Char, Pair<Float, Float>>()
         fun offsetOf(key: Char) = off.getOrPut(key) { offset(profile, key) }
         // The language's push fades as the user's own taps take over.
@@ -176,6 +178,8 @@ class TapZones {
         const val MIN_TAPS = 30
         /** The most a border moves, in keys: half a key stays the drawn key's whatever was learned. */
         const val CAP = 0.25f
+        /** This close to the centre of a key, in keys, a tap is always the key drawn there. */
+        const val CENTRE = 0.15f
         private const val MISS_WEIGHT = 3
         const val SPACE = ' '
 

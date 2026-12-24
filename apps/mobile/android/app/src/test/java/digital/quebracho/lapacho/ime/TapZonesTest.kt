@@ -155,6 +155,26 @@ class TapZonesTest {
         assertEquals('p', zones.readAt('p', -0.45f, 0f, word = "tiem", fits = { it == "tiemp" }))
     }
 
+    /**
+     * What is drawn is what is typed: around its centre a key is itself,
+     * whatever the borders learned, the language or the word say.
+     */
+    @Test fun theCentreOfAKeyIsAlwaysThatKey() {
+        val prior = LetterPrior(boxes.associate { it.key to if (it.key in "eao") 12f else 1f })
+        for ((dx, dy) in listOf(0.9f to 0.9f, -0.9f to -0.9f, 0.9f to -0.9f, -0.9f to 0.9f, 0f to 0f)) {
+            val zones = TapZones()
+            repeat(200) { learn("qwertyuiopasdfghjklñzxcvbnm", zones, dx = dx, dy = dy) }
+            for (b in boxes) for (x in listOf(-0.14f, 0f, 0.14f)) for (y in listOf(-0.14f, 0f, 0.14f)) {
+                // The word fits every key but the one touched, and a space.
+                val got = zones.read(
+                    "P", "hola", b, b.left + (0.5f + x) * b.width, b.top + (0.5f + y) * b.height, boxes,
+                    overSpace = b.top == boxes.last().top, isPrefix = { it != "hola" + b.key }, knows = { true }, prior = prior,
+                )
+                assertEquals("${b.key} at $x $y, taps off by $dx $dy", b.key, got)
+            }
+        }
+    }
+
     // --- Does it help? ---
 
     /**

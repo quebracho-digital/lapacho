@@ -284,7 +284,8 @@ class LapachoIme : InputMethodService() {
         // keystroke). This is also the read half of the P0 exit criterion:
         // after a Force Stop of either process, this must still show the
         // last items the companion saved.
-        privateField = info != null && isPrivateField(info.inputType, info.imeOptions)
+        privateField = info != null && (isPrivateField(info.inputType, info.imeOptions) ||
+            staysPrivate(privateField, restarting, info.initialSelEnd))
         prose = info != null && LetterPrior.fits(info.inputType)
         loadTaps()
         // A dictionary imported or removed in the companion since the last
@@ -312,9 +313,13 @@ class LapachoIme : InputMethodService() {
         // search box that re-queries), and Android reports that as
         // `restarting` on the same field: resetting there threw the user
         // back to the letters after every digit typed on the numbers layer.
-        if (!restarting) {
+        if (!restarting || privateField) {
+            // Also when the same field turns private: a guess from before must
+            // not be settled in a password.
             guess = null
             tapWord.clear()
+        }
+        if (!restarting) {
             shift = Shift.OFF
             if (::layerToggle.isInitialized) setLayer(initialLayer(info?.inputType ?: 0))
         }
@@ -1619,6 +1624,17 @@ class LapachoIme : InputMethodService() {
                 else -> false
             }
         }
+
+        /**
+         * Whether a field that no longer says it is private still is: "show
+         * password" can turn a password field into plain text with the
+         * password in it. Android calls that [restarting] the same field, and
+         * its [cursor] is not at the start. Moving between two inputs of a web
+         * page can look the same; then the second one only goes without
+         * suggestions until the keyboard closes or it is emptied.
+         */
+        fun staysPrivate(wasPrivate: Boolean, restarting: Boolean, cursor: Int): Boolean =
+            wasPrivate && restarting && cursor > 0
 
         /**
          * Where the ?123 / abc key goes: to the numbers from the letters, and

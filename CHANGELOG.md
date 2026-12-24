@@ -4,6 +4,14 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — what you touch is what you type (`0.1.57`)
+
+The middle of a key is now always that key, whatever the word, the language or
+*Learn my taps* say: before, a border moved by learning could bring the zone
+where the word decides as far as the key's centre. And a password field that
+"show password" turns into a plain one stays private while the password is in
+it: no reading of taps, suggestions, history or learning there.
+
 ### Keyboard — a doubtful tap goes to the commoner letter (`0.1.57`)
 
 Between two keys there is a strip, up to an eighth of a key wide, where a tap

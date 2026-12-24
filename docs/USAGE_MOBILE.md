@@ -308,7 +308,9 @@ Lapacho never stores a password, and never shows one:
 - **Password and PIN fields, and incognito tabs.** The strip hides the
   history ("🔒 campo privado: historial oculto") and nothing is captured. If
   something is on the clipboard, the 🔑 ••••••  chip is still there, so a
-  copied password can go into a password field.
+  copied password can go into a password field. The key you touch is always the
+  key that gets typed: nothing corrects or learns there. That goes on after
+  "show password", for as long as the password is in the field.
 - **A secret stored anyway** — saved on purpose with SAVE in the app, or
   captured by a version before 0.1.7, which had no classifier — is shown as
   🔑 •••••• with a short id. **CLEAR HISTORY** removes it.
@@ -330,7 +332,7 @@ deleted yet — **Borrar historial** in the app wipes all of it.
 | , ⋯ | Tap: a comma. **Hold it** and ↶, ☺, 🌐, 🎤 and ↕ appear above the key; tap one. Tap anywhere else (or the key again) to close the row. They live there so the space bar can be wider. |
 | ↶ | In the ⋯ row: undo, the app's own (Ctrl+Z): takes back what was typed, pasted or deleted. A field with no undo of its own ignores it. |
 | ↕ | In the ⋯ row: key height, 46 → 50 → 54 dp → 46. Kept for every app. |
-| (edges) | A tap near the edge of a letter that no word can follow counts as the key across that edge when the word says so: a low b or n right after a complete word is a space, p on its left edge after `c` is o. Names and words the dictionary lacks are never changed. A space guessed that way is taken back if what follows only makes sense with the letter (`block hain` → `blockchain`), and if you delete a guess, the same tap again types the key you touched. Off in private fields. |
+| (edges) | A tap near the edge of a letter that no word can follow counts as the key across that edge when the word says so: a low b or n right after a complete word is a space, p on its left edge after `c` is o. Names and words the dictionary lacks are never changed. A space guessed that way is taken back if what follows only makes sense with the letter (`block hain` → `blockchain`), and if you delete a guess, the same tap again types the key you touched. Off in private fields, and never in the middle of a key: there you always get the key you see. |
 | (between keys) | A tap on the line between two keys goes to the letter your languages use more: a strip of an eighth of a key at most, never at the expense of a rare letter (w, k, x, q, z, j, ñ), and off in private fields, web addresses and emails. Only the bundled Spanish and English have the figures for it. |
 | ☺ | Emoji (hold , ⋯): every one your phone can draw, in a scrolling grid. The tabs on top jump to a group (⭐ the common ones, then faces, people, animals, food, places, activities, objects, symbols, flags). **🔍 searches** by name in Spanish or English (`mate`, `bandera argentina`, `thumbs`): type with the letters, tap a result to add it (several in a row if you like), ✕ or ↵ to finish. **Hold an emoji** to add it to ⭐ (your favourites come first there, then the common ones); hold one of your favourites to remove it. Tap ☺ again to come back. |
 | ?123 / abc | Switch between letters and numbers/symbols (`< > [ ] { } = _ \| \` `¡ ¿` and more). |

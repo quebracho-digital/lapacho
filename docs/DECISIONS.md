@@ -204,8 +204,8 @@ shows a bar no skin can hide, ends after 7 days, and can be read in full and
 deleted.
 
 **Evidence so far:** a simulated typist with five biased keys, 6 000 dictionary
-words: misreads on those keys go from 2 492 to 355 of 16 952 taps; on the
-others, from 49 to 112, under 2 % of any key's taps. No real hand yet.
+words: misreads on those keys go from 2 492 to 361 of 16 952 taps; on the
+others, from 49 to 111, under 2 % of any key's taps. No real hand yet.
 
 **When to reopen.** If it does not help the maintainer's own typing after a
 week, take it out: it costs a weaker promise.
@@ -221,10 +221,13 @@ each key; they show the code does what it should, not how much a person gains.
 | Decision | Evidence |
 |---|---|
 | **The middle of a key is always that key** (borders move by a quarter of a key at most) | Published: resizing targets by a language model with a protected centre cut keystroke errors by 6 to 17 % against fixed keys on four test sets; without it, errors were 10 % *worse* on two of them. Nine participants, a model that uses context [1]. It backs the rule, not our numbers. The quarter of a key is our assumption, not verified |
+| **Within 0.15 of a key from its centre, nothing is read into a tap** | The rule, as above [1]. Our test: `theCentreOfAKeyIsAlwaysThatKey` failed before it, with extreme learned offsets (a tap near the centre of w typed q). The 0.15 is our assumption, not verified; the simulated typist loses almost nothing to it (355 → 361 misses) |
+| **In a private field the drawn key is what gets typed** | The maintainer's worry: a letter changed behind the dots is one nobody can see. Passwords, visible and web ones, numeric PINs, and fields that ask for no learning. Our tests: `PrivateFieldTest`, and taps on an emulator |
+| **"Show password" stays private while the field has text** | Our test: `PrivateFieldTest`. Android only says it is the same field, restarted, with the cursor past the start. That apps report it so is our assumption, not verified. A password typed into an ordinary field cannot be told apart |
 | **The drawn keys never move** | Published: of two self-adjusting keyboards, the one that kept a stable rectangular layout was significantly faster than no adaptation [2]. We read the abstract only, and it is about ten fingers on a large touchscreen, not a phone |
 | **Taps land off centre, and correcting it helps** | Published: in a game with 72 945 installations, people touched 1.4 to 2.2 mm below the keys' centre on the phones reported; a correction fitted to the data gave a 7.7 % lower error rate [3] |
 | **The eye's angle shows up as an offset, no camera needed** | Published: people aim with what they see of the finger's top while the screen senses its underside, a parallax error [4]. That a per-key average is enough to correct it on a phone is our assumption, not verified on a person |
-| **An offset per user, learned from their taps** | Published: Gboard did it with 7 groups of keys and at most the last 800 taps, for "small-but-significant" gains; in Spanish (Spain), +0.63 % speed and 0.75 % fewer modified words [5]. Part of that comes from another setting tuned at the same time. Our simulated typist: 2 492 misses → 355 on five biased keys, 49 → 112 on the rest. Expect the small number, not ours |
+| **An offset per user, learned from their taps** | Published: Gboard did it with 7 groups of keys and at most the last 800 taps, for "small-but-significant" gains; in Spanish (Spain), +0.63 % speed and 0.75 % fewer modified words [5]. Part of that comes from another setting tuned at the same time. Our simulated typist: 2 492 misses → 361 on five biased keys, 49 → 111 on the rest. Expect the small number, not ours |
 | **One offset per key, not per group** | Our assumption, not verified. Gboard groups keys so that few taps do not overfit; we wait for 30 taps on a key and trust them gradually instead |
 | **7 days, 30 taps, a miss counts three times** | Our assumption, not verified |
 | **The commoner letter wins the strip between two keys** | No source for frequency without context. Our simulation, below |
