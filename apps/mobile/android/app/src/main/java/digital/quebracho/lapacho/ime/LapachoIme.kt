@@ -68,6 +68,7 @@ import digital.quebracho.lapacho.HISTORY_MAX
 import digital.quebracho.lapacho.FeedbackPrefs
 import digital.quebracho.lapacho.History
 import digital.quebracho.lapacho.KeyFeedback
+import digital.quebracho.lapacho.PhoneOutput
 import digital.quebracho.lapacho.TapLearning
 import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.Sensitivity
@@ -143,6 +144,8 @@ class LapachoIme : InputMethodService() {
     private val letterPriors = HashMap<Int, LetterPrior?>()
     // What ↵ does in the field on screen, null for a line break; see [enterAction].
     private var enterAction: Int? = null
+    // What holding it offers; see [enterChoices].
+    private var enterChoices: List<Int?> = emptyList()
     private lateinit var enterKey: TextView
     // Whether the field on screen holds prose; see [LetterPrior.fits].
     private var prose = false
@@ -219,7 +222,7 @@ class LapachoIme : InputMethodService() {
         // both processes under this app's UID) — no IPC needed to read it.
         repo = History(applicationContext)
         tapStore = TapStore(filesDir)
-        feedback = KeyFeedback(this)
+        feedback = KeyFeedback(PhoneOutput(this))
     }
 
     /**
@@ -321,6 +324,7 @@ class LapachoIme : InputMethodService() {
             staysPrivate(privateField, restarting, sameView = info.fieldId > 0, hasText = hasText(info))
         privateField = info != null && (sameField || isPrivateField(info.inputType, info.imeOptions))
         enterAction = info?.let { enterAction(it.inputType, it.imeOptions) }
+        enterChoices = info?.let { enterChoices(it.inputType, it.imeOptions) }.orEmpty()
         showEnter()
         prose = info != null && LetterPrior.fits(info.inputType)
         passwordField = info != null && (sameField && passwordField || isPasswordField(info.inputType))
@@ -385,6 +389,11 @@ class LapachoIme : InputMethodService() {
         if (info.initialSelStart > 0 || info.initialSelEnd > 0) return true
         val ic = currentInputConnection ?: return true
         return ic.getTextBeforeCursor(1, 0)?.isEmpty() != true || ic.getTextAfterCursor(1, 0)?.isEmpty() != true
+    }
+
+    override fun onDestroy() {
+        feedback.prefs = FeedbackPrefs(vibrate = false, sound = false) // lets go of the sound
+        super.onDestroy()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -642,13 +651,8 @@ class LapachoIme : InputMethodService() {
     private fun showSuggestions(): Boolean {
         val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
         if (word.length < MIN_PREFIX) return false
-        val predictor = predictor // the first lookup loads it; keep that out of the timing
-        val t0 = System.nanoTime()
         val hits = predictor.suggest(word, SUGGESTIONS.toUInt())
         val fixes = if (hits.isEmpty()) predictor.correct(word, SUGGESTIONS.toUInt()) else emptyList()
-        // Lengths and counts, never the words themselves: this is a keyboard,
-        // and what gets typed is exactly what must not end up in a log.
-        Log.i(TAG, "suggest: ${word.length}-letter prefix, ${hits.size} hits, ${fixes.size} fixes in ${(System.nanoTime() - t0) / 1000}µs")
         for (hit in (fixes + hits).distinct().take(SUGGESTIONS)) {
             pasteStrip.addView(pasteButton(hit) { commitSuggestion(hit) })
         }
@@ -700,7 +704,6 @@ class LapachoIme : InputMethodService() {
                     lexicon = lexicon + word
                     predictors.clear()
                     justLearned = word
-                    Log.i(TAG, "learned a ${word.length}-letter word")
                     popup.dismiss()
                     refreshStrip()
                 },
@@ -961,7 +964,7 @@ class LapachoIme : InputMethodService() {
             val m = dp(between / 2).toInt()
             background = RippleDrawable(
                 ColorStateList.valueOf(Color.GRAY),
-                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(6f) }, m, m + gap, m, m),
+                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(KEY_RADIUS_DP) }, m, m + gap, m, m),
                 null,
             )
             isClickable = true
@@ -1054,8 +1057,9 @@ class LapachoIme : InputMethodService() {
      * strip is.
      *
      * It vibrates when it fires, so the hold is felt before anything is seen.
+     * While [holds] says no, a long press is only a slow tap.
      */
-    private fun holdToOpen(key: TextView, delayMs: Long, onHold: () -> Unit, onTap: () -> Unit) {
+    private fun holdToOpen(key: TextView, delayMs: Long, onHold: () -> Unit, onTap: () -> Unit, holds: () -> Boolean = { true }) {
         val open = Runnable {
             // The hold is the press: the release types nothing.
             pendingTap = null
@@ -1070,7 +1074,7 @@ class LapachoIme : InputMethodService() {
                 // The strip scrolls; a hold on one of its chips is not a
                 // swipe and the scroll view must keep its hands off it.
                 key.parent?.requestDisallowInterceptTouchEvent(true)
-                key.postDelayed(open, delayMs)
+                if (holds()) key.postDelayed(open, delayMs)
             },
             onUp = { key.removeCallbacks(open) },
         )
@@ -1137,6 +1141,38 @@ class LapachoIme : InputMethodService() {
             add("↔" to ::nextKeyGap)
         },
     )
+
+    /**
+     * Everything ↵ can do in this field, by holding it. Lifting the finger
+     * does nothing: a long press never sends a message by itself.
+     */
+    private fun showEnterChoices() = popupKeys(
+        enterKey,
+        enterChoices.map { action ->
+            enterLabel(action) to {
+                autoSpace = false
+                learnWord('\n')
+                if (action == null) commitText("\n") else perform(action)
+                refreshStrip()
+            }
+        },
+    )
+
+    /** The field's own action, or Tab to move through a web page, which never says it can be asked to. */
+    private fun perform(action: Int) {
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo
+        val back = action == EditorInfo.IME_ACTION_PREVIOUS
+        val declared = info.imeOptions and EditorInfo.IME_MASK_ACTION == action
+        if (declared || !isWeb(info.inputType) || !back && action != EditorInfo.IME_ACTION_NEXT) {
+            ic.performEditorAction(action)
+            return
+        }
+        val meta = if (back) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        val t = SystemClock.uptimeMillis()
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
+    }
 
     /**
      * ↶: Ctrl+Z to the app, the undo its own field keeps — a TextView or a
@@ -1417,10 +1453,7 @@ class LapachoIme : InputMethodService() {
 
         private fun decode() {
             val (letters, centres) = keys()
-            val t0 = System.nanoTime()
             val words = predictor.swipe(points.toList(), letters, centres, keyWidth(), SUGGESTIONS.toUInt())
-            // Counts and timing only, never the words: see [showSuggestions].
-            Log.i(TAG, "swipe: ${points.size / 2} points, ${words.size} words in ${(System.nanoTime() - t0) / 1000}µs")
             commitSwiped(words.map(::swipeCase))
         }
     }
@@ -1493,6 +1526,7 @@ class LapachoIme : InputMethodService() {
         val meant = if (guess?.refuses(word, key[0]) == true) key[0] else taps.zones.read(
             profile(), word, landed, x, y, boxes, overSpace, isPrefix = ::isPrefix, knows = predictor::knows,
             prior = if (prose) letterPrior() else null,
+            spaceOver = { w, c -> if (prose) predictor.spaceOver(w, c.toString()) else 0f },
         )
         if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()))
         if (meant == ' ') {
@@ -1683,13 +1717,15 @@ class LapachoIme : InputMethodService() {
             )
             addView(keyButton(strings.getString(R.string.key_space), 4.7f) { output(" "); if (learning()) tapWord.space(tapAt.second - 0.5f) })
             addView(keyButton(".", 1f, PUNCT_ALTERNATES) { type(".") })
-            enterKey = keyButton("↵", 1.2f) { enter() }
+            enterKey = keyButton("↵", 1.2f) {}
+            holdToOpen(enterKey, LONG_PRESS_MS, onHold = ::showEnterChoices, onTap = ::enter, holds = { enterChoices.isNotEmpty() && !searching })
             addView(enterKey)
             showEnter()
         }
 
     private fun showEnter() {
-        enterKey.text = enterLabel(enterAction)
+        val label = enterLabel(enterAction)
+        enterKey.text = (enterChoices - enterAction).firstOrNull()?.let { labelWithHint(label, enterLabel(it)) } ?: label
     }
 
     companion object {
@@ -1716,6 +1752,11 @@ class LapachoIme : InputMethodService() {
          * bottom row once [word] is complete ("hola" + a low b is "hola "),
          * or the neighbour beside it ("c" + p on its left edge is "co").
          *
+         * Nearly every short word can go on ("no" + b is "noble"), so there
+         * the space also wins if [word] is used so much more than the words
+         * the letter leads to, see [spaceOver], that it makes up for how far
+         * above the space bar the tap was.
+         *
          * ponytail: fixed edge bands and a yes/no prefix test; where the
          * keys' borders are for this user is [TapZones]'s to say.
          */
@@ -1729,9 +1770,13 @@ class LapachoIme : InputMethodService() {
             overSpace: Boolean,
             isPrefix: (String) -> Boolean,
             knows: (String) -> Boolean,
+            spaceOver: (String, Char) -> Float = { _, _ -> 0f },
         ): Char {
             val lower = word.lowercase()
-            if (word.isEmpty() || isPrefix(lower + key)) return key
+            if (word.isEmpty()) return key
+            if (overSpace && word.length <= SPACE_WORD && fy > EDGE_LOW &&
+                spaceOver(lower, key) > SPACE_SLOPE * (1 - fy) + SPACE_MARGIN) return ' '
+            if (isPrefix(lower + key)) return key
             if (overSpace && fy > EDGE_LOW && knows(lower)) return ' '
             if (left != null && fx < EDGE_SIDE && isPrefix(lower + left)) return left
             if (right != null && fx > 1 - EDGE_SIDE && isPrefix(lower + right)) return right
@@ -1740,6 +1785,12 @@ class LapachoIme : InputMethodService() {
 
         /** Below this fraction of a key's height, a tap is near the row under it. */
         private const val EDGE_LOW = 0.6f
+        /** The longest word, in letters, that weighs a space against a letter that fits: "blockchain" keeps its c. */
+        private const val SPACE_WORD = 3
+        /** What a tap a whole key higher says for the letter, with taps scattered by 0.2 of a key: 1 / 0.2². */
+        private const val SPACE_SLOPE = 25f
+        /** The space bar is wide, so a tap at one place on it is less likely; and a letter lost is worse than a space. */
+        private const val SPACE_MARGIN = 2f
         /** Within this fraction of a key's width from a side, near the key beside it. */
         private const val EDGE_SIDE = 0.3f
 
@@ -1798,6 +1849,12 @@ class LapachoIme : InputMethodService() {
             }
         }
 
+        /**
+         * The corners of a drawn key: about half a letter's width, so its ends
+         * are round. Only the drawing: a tap in a corner is still that key's.
+         */
+        const val KEY_RADIUS_DP = 18f
+
         /** Each key's side of the strip where a tap in a password is refused, in keys. */
         const val DOUBT = 0.03f
 
@@ -1811,13 +1868,38 @@ class LapachoIme : InputMethodService() {
             val multiLine = InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE
             if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && inputType and multiLine != 0) return null
             val action = imeOptions and EditorInfo.IME_MASK_ACTION
-            return action.takeIf {
-                it in setOf(
-                    EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEND,
-                    EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_DONE,
-                )
-            }
+            return action.takeIf { it in ENTER_ACTIONS }
         }
+
+        /**
+         * What holding ↵ offers, null being a line break: what the tap does,
+         * the field's action if the tap is a line break, and the previous and
+         * next fields when it says there are any. A web page never says it,
+         * but Tab moves through one. Nothing if a line break is all there is.
+         */
+        fun enterChoices(inputType: Int, imeOptions: Int): List<Int?> {
+            val action = imeOptions and EditorInfo.IME_MASK_ACTION
+            fun moves(flag: Int) = imeOptions and flag != 0 || isWeb(inputType)
+            return buildList {
+                add(enterAction(inputType, imeOptions))
+                if (action in ENTER_ACTIONS) add(action)
+                if (moves(EditorInfo.IME_FLAG_NAVIGATE_PREVIOUS)) add(EditorInfo.IME_ACTION_PREVIOUS)
+                if (moves(EditorInfo.IME_FLAG_NAVIGATE_NEXT)) add(EditorInfo.IME_ACTION_NEXT)
+            }.distinct().takeIf { it != listOf(null) }.orEmpty()
+        }
+
+        /** A field of a web page, by the kinds of text a browser declares. */
+        private fun isWeb(inputType: Int): Boolean =
+            inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && inputType and InputType.TYPE_MASK_VARIATION in setOf(
+                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            )
+
+        private val ENTER_ACTIONS = setOf(
+            EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEND,
+            EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_DONE,
+        )
 
         /** Plain glyphs: an emoji would ignore the skin's text colour. */
         fun enterLabel(action: Int?): String = when (action) {
@@ -1825,6 +1907,7 @@ class LapachoIme : InputMethodService() {
             EditorInfo.IME_ACTION_GO -> "→"
             EditorInfo.IME_ACTION_SEND -> "➤"
             EditorInfo.IME_ACTION_NEXT -> "⇥"
+            EditorInfo.IME_ACTION_PREVIOUS -> "⇤"
             EditorInfo.IME_ACTION_DONE -> "✓"
             else -> "↵"
         }

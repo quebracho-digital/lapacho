@@ -282,8 +282,9 @@ off until you turn it on, and asks first, on a screen that says what is kept.
 
 While it is on, a red bar sits over the keyboard (tap it to get to these
 settings) and the keyboard measures how far from each key's centre your finger
-lands. After 30 taps on a key it starts moving the invisible border with the
-keys around it, by a quarter of a key at most. The keys you see never move.
+lands. After about 100 taps in all it starts moving the invisible borders, by a
+quarter of a key at most. A key you seldom use follows what your other keys have
+in common, such as tapping high, until it has enough taps of its own. The keys you see never move.
 
 Correcting is what teaches it most, however you do it: deleting the letter,
 going back over the word, or taking the word the strip offers. It compares the
@@ -356,7 +357,7 @@ deleted yet — **Borrar historial** in the app wipes all of it.
 | ?123 / abc | Switch between letters and numbers/symbols (`< > [ ] { } = _ \| \` `¡ ¿` and more). |
 | 🌐 | Next keyboard layout (hold , ⋯). Only there when a dictionary brings its own letter rows (an AZERTY French, say); Spanish and English share QWERTY and never need it. |
 | , and . | Next to the space bar, on both layers (the comma is the , ⋯ key). |
-| ⌕ → ➤ ⇥ ✓ | What ↵ turns into when the field asks for it: search, go, send, next field, done. In a text of several lines it stays ↵, a new line. |
+| ⌕ → ➤ ⇥ ✓ | What ↵ turns into when the field asks for it: search, go, send, next field, done. In a text of several lines it stays ↵, a new line. With a small mark beside it, **hold it** for all it can do there: a line break, the field's own action (send, say), previous (⇤) or next (⇥) field; lift, then tap one. A long press never sends by itself. |
 | ⌫ / ↵ | Delete / new line. ⌫ sits at the end of the last row, above ↵, on both layers. **Hold ⌫** and it deletes a word at a time, with a short pause (and a buzz) after each: lift the finger when the right one is gone. |
 
 While you are typing a word, the strip above shows suggestions instead of your
@@ -378,7 +379,8 @@ if you touch anywhere else, or by itself after 5 seconds.
 **KEY PRESS** in the app says whether keys vibrate (on at first) and sound (off
 at first), whatever the phone's touch sounds setting is. Vibration also needs
 the phone's own touch vibration on: Android drops it otherwise, and the app says
-so. With the phone in silent or vibrate mode they never sound. Every key sounds
+so. With the phone in silent or vibrate mode they never sound. Do Not Disturb
+and a system volume of 0 mute them too, and the app says so. Every key sounds
 the same, so the sound gives nothing away.
 
 ## Skins

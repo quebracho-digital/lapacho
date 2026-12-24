@@ -106,20 +106,48 @@ class TapZones {
     }
 
     /**
-     * How far off centre [key]'s taps land. Zero until there are [MIN_TAPS];
-     * then it grows into the mean, so a border never jumps. A miss counts
+     * How far off centre [key]'s taps land. Its own taps count as they come;
+     * the fewer there are, the more it borrows from the drift the other keys
+     * share, and with too few of those it is where it is drawn. A miss counts
      * [MISS_WEIGHT] times: it says where the border is, a clean tap only that
      * the key is around there.
      */
-    private fun offset(profile: String, key: Char): Pair<Float, Float> {
+    private fun offset(profile: String, key: Char, boxes: List<KeyBox>): Pair<Float, Float> {
         val name = name(key)
-        var all = keys["$profile $name"] ?: return 0f to 0f
-        if (all.n < MIN_TAPS) return 0f to 0f
+        val own = keys["$profile $name"] ?: Offsets()
+        val shared = shared(profile, key, boxes)
+        if (own.n < MIN_TAPS && shared == null) return 0f to 0f
+        var all = own
         for ((k, o) in misses) if (k.startsWith("$profile ") && k.endsWith(" $name")) {
             repeat(MISS_WEIGHT - 1) { all += o }
         }
         val trust = all.n / (all.n + MIN_TAPS.toFloat())
-        return all.meanX() * trust to all.meanY() * trust
+        val (x, y) = shared ?: (0f to 0f)
+        return all.meanX() * trust + x * (1 - trust) to all.meanY() * trust + y * (1 - trust)
+    }
+
+    /**
+     * The drift the letters other than [key] share, null under [MIN_SHARED]
+     * taps: how high from all of them, how far to a side from its half of the
+     * keyboard, where the hand is the same. The space bar borrows only the
+     * height. No key counts for more than [MIN_TAPS], so that one odd key is
+     * not taken for the hand.
+     */
+    private fun shared(profile: String, key: Char, boxes: List<KeyBox>): Pair<Float, Float>? {
+        val me = boxes.firstOrNull { it.key == key }
+        val middle = (boxes.minOf { it.left } + boxes.maxOf { it.left + it.width }) / 2
+        fun side(b: KeyBox) = b.left + b.width / 2 < middle
+        var total = 0L
+        var nx = 0f; var x = 0f; var ny = 0f; var y = 0f
+        for (b in boxes) {
+            val o = keys["$profile ${b.key}"]?.takeIf { b.key != key } ?: continue
+            total += o.n
+            val w = minOf(o.n, MIN_TAPS.toLong()).toFloat()
+            if (me != null && side(b) == side(me)) { nx += w; x += w * o.meanX() }
+            ny += w; y += w * o.meanY()
+        }
+        if (total < MIN_SHARED) return null
+        return x / (nx + MIN_TAPS) to y / (ny + MIN_TAPS)
     }
 
     /** How much [key]'s own taps are believed, 0 to 1. */
@@ -135,10 +163,11 @@ class TapZones {
     fun read(
         profile: String, word: String, landed: KeyBox, x: Float, y: Float, boxes: List<KeyBox>, overSpace: Boolean,
         isPrefix: (String) -> Boolean, knows: (String) -> Boolean, prior: LetterPrior? = null,
+        spaceOver: (String, Char) -> Float = { _, _ -> 0f },
     ): Char {
         if (abs(landed.dx(x)) <= CENTRE && abs(landed.dy(y)) <= CENTRE) return landed.key
         val off = HashMap<Char, Pair<Float, Float>>()
-        fun offsetOf(key: Char) = off.getOrPut(key) { offset(profile, key) }
+        fun offsetOf(key: Char) = off.getOrPut(key) { offset(profile, key, boxes) }
         // The language's push fades as the user's own taps take over.
         fun push(a: Char, b: Char) = prior?.let { it.border(a, b) * (1 - minOf(trust(profile, a), trust(profile, b))) } ?: 0f
         fun sideBorder(a: KeyBox, b: KeyBox) = cap((offsetOf(a.key).first + offsetOf(b.key).first) / 2 + push(a.key, b.key))
@@ -176,13 +205,15 @@ class TapZones {
         return meantKey(
             word, key.key,
             (key.dx(x) + 0.5f - from) / (to - from), (key.dy(y) + 0.5f - top) / (bottom - top),
-            l?.key, r?.key, spaceBelow, isPrefix, knows,
+            l?.key, r?.key, spaceBelow, isPrefix, knows, spaceOver,
         )
     }
 
     companion object {
-        /** Below this many taps a key is where it is drawn. */
+        /** As many taps of its own as this weigh the same as what a key borrows; without that, a key with fewer is where it is drawn. */
         const val MIN_TAPS = 30
+        /** Below this many taps on the other letters there is no drift to borrow. */
+        const val MIN_SHARED = 100
         /** The most a border moves, in keys: half a key stays the drawn key's whatever was learned. */
         const val CAP = 0.25f
         /** This close to the centre of a key, in keys, a tap is always the key drawn there. */
@@ -375,7 +406,8 @@ class TapWord {
             val keys = final.map { c -> if (boxes.any { it.key == c }) c else unaccented(c) }
             val changes = changed(draft, keys) ?: continue
             fun box(key: Char) = boxes.firstOrNull { it.key == key }
-            if (changes.any { (raw, key) -> box(key)?.nextTo(box(raw.key)!!) != true }) continue
+            // A letter typed on another layout (🌐) has no key among these.
+            if (changes.any { (raw, key) -> box(raw.key)?.let { box(key)?.nextTo(it) } != true }) continue
             for ((raw, key) in changes) if (!raw.centred()) misses[raw] = raw.on(key, insteadOf = raw.key)!!
         }
         return misses.values.toList()

@@ -4,6 +4,59 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — a high tap on the space bar after a short word (`0.1.58`)
+
+"no", "la" or "si" and a space that landed a little high came out as "nob",
+"lan", "sib": the letter always won if any word went on that way. After a word
+of up to three letters, a tap near the bottom edge of the last row now goes to
+the space when the word is used far more than the ones that letter leads to.
+The higher the tap, the more it takes. In simulated typing half or more of those
+lost spaces come back, for at most one letter in 800.
+
+### Keyboard — vibration no longer slows typing (`0.1.58`)
+
+In `0.1.57` each key waited for the phone's vibrator to answer before typing its
+letter, which made the keyboard too slow to use on a real phone. Vibration and
+sound now run on their own, and a key pressed while the last buzz is still being
+asked for goes without one.
+
+On Android 8 to 12 vibration now follows the phone's touch vibration switch, as
+it already did on later ones.
+
+### Keyboard — the key sound is our own (`0.1.58`)
+
+On at least one phone the sound switch did nothing, with nothing muted: the
+keyboard asked Android for its key click and Android stayed silent. It now plays
+a short click that comes with the app, the same for every key. **KEY PRESS** says
+when the phone is muting it, which Do Not Disturb and a system volume of 0 do even
+if the ringer looks normal, and ticking a box plays what it turns on.
+
+### Keyboard — *Learn my taps* helps sooner (`0.1.58`)
+
+Each key used to wait for 30 taps of its own, so the ones you seldom use stayed
+where they are drawn. Now, after about 100 taps in all, a key with few taps follows
+what your other keys have in common, such as tapping high, and its own taps take
+over as they come. It uses the numbers already stored; nothing new is kept.
+
+### Keyboard — hold ↵ for the other things it could do (`0.1.58`)
+
+It opens a row with what the key can do in that field: a line break, the field's own
+action (search, send, go, done), the previous (⇤) and next (⇥) fields. Lift the
+finger and tap one; a long press never sends anything by itself. A small mark on
+the key says there is more than the tap does.
+
+### Keyboard — rounder keys (`0.1.58`)
+
+Keys are drawn with round ends instead of nearly square corners. Only the
+drawing: what each key catches is the same, corners included.
+
+### Keyboard — small fixes (`0.1.58`)
+
+- The system log no longer gets the length of each word typed or how long its
+  suggestions took. It never held the letters, since `0.1.57`.
+- *Learn my taps* no longer closes the keyboard when a corrected word has letters
+  of two layouts, such as Spanish and Hebrew.
+
 ### Keyboard — more room between the keys (`0.1.57`)
 
 Keys are now drawn 8 dp apart instead of 4, and ↔ in the `⋯` row steps

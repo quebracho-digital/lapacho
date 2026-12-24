@@ -149,6 +149,28 @@ impl Predictor {
         self.words.get(self.find(&key)).is_some_and(|e| self.key(e) == key)
     }
 
+    /// How much more used `word` is than all the words that go on from it with
+    /// `letter`, as a logarithm: what a space there is worth against that
+    /// letter. 0 when either is missing, or one of them is a learned word:
+    /// those say nothing about how often they are used.
+    pub fn space_over(&self, word: &str, letter: char) -> f32 {
+        let key = fold(word);
+        if key.is_empty() {
+            return 0.0;
+        }
+        // None once a learned word is in the sum.
+        let uses = |from: &str, whole: bool| {
+            self.words[self.find(from)..]
+                .iter()
+                .take_while(|e| if whole { self.key(e) == from } else { self.key(e).starts_with(from) })
+                .try_fold(0u64, |sum, e| (e.freq != u32::MAX).then(|| sum + e.freq as u64))
+        };
+        match (uses(&key, true), uses(&fold(&format!("{key}{letter}")), false)) {
+            (Some(w), Some(l)) if w > 0 && l > 0 => (w as f32 / l as f32).ln(),
+            _ => 0.0,
+        }
+    }
+
     /// The `limit` most frequent words starting with `prefix`, most frequent
     /// first. Case-insensitive and accent-insensitive; a suggestion is
     /// capitalized when the prefix is.
@@ -594,6 +616,19 @@ mod tests {
         assert!(p.knows("cancion"), "a missing accent is a typo, not a new word");
         assert!(!p.knows("quebrachos"));
         assert!(!p.knows(""));
+    }
+
+    #[test]
+    fn a_space_weighs_what_the_word_is_used_against_the_ones_it_starts() {
+        let p = Predictor::new(&["no 800\nnoble 60\nnobleza 40\nsí 50\nsi 50\nsin 100"], &["lapacho"]);
+        assert!((p.space_over("no", 'b') - 8f32.ln()).abs() < 0.01);
+        assert!((p.space_over("NO", 'b') - 8f32.ln()).abs() < 0.01);
+        assert!(p.space_over("si", 'n').abs() < 0.01, "both spellings count");
+        for (word, letter) in [("no", 'x'), ("nob", 'l'), ("", 'n'), ("lapacho", 's'), ("la", 'p')] {
+            assert_eq!(p.space_over(word, letter), 0.0, "{word}+{letter}");
+        }
+        // A learned word that goes on from a known one: how often, nobody knows.
+        assert_eq!(Predictor::new(&["no 800\nnoble 60"], &["nobuk"]).space_over("no", 'b'), 0.0);
     }
 
     #[test]

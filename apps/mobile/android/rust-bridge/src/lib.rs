@@ -307,6 +307,12 @@ impl WordPredictor {
         self.inner.knows(&word)
     }
 
+    /// How much more used `word` is than those it starts with `letter` next,
+    /// as a logarithm; 0 when there is nothing to compare.
+    pub fn space_over(&self, word: String, letter: String) -> f32 {
+        letter.chars().next().map_or(0.0, |c| self.inner.space_over(&word, c))
+    }
+
     /// Words across all dictionaries (learned ones included) — the IME logs
     /// it once to tell a truncated asset from a missing one.
     pub fn size(&self) -> u32 {

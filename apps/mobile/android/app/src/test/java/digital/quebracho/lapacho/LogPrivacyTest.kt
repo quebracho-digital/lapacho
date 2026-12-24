@@ -9,6 +9,7 @@ import org.junit.Test
  * No typed text and no clipboard content may reach logcat. Every value a log
  * call writes has to be on [ALLOWED]: counts, lengths, timings, the keyed hash
  * of a clip. A new one fails here until someone has looked at what it holds.
+ * Nothing about the word being typed, its length included.
  */
 class LogPrivacyTest {
     @Test fun logsOnlyWriteReviewedValues() {
@@ -37,9 +38,9 @@ class LogPrivacyTest {
         val VALUE = Regex("""\$\{([^}]*)\}|\$(\w+)""")
         val ALLOWED = setOf(
             ", e",
-            "it.size()", "clips.size", "hits.size", "fixes.size", "words.size", "points.size / 2",
-            "raw.length", "word.length", "TOP_N", "coldStartMs",
-            "(System.nanoTime() - t0) / 1000", "(System.nanoTime() - t0) / 1_000_000",
+            "it.size()", "clips.size",
+            "raw.length", "TOP_N", "coldStartMs",
+            "(System.nanoTime() - t0) / 1_000_000",
             "id.take(8)", // blake3 keyed with a secret: says nothing about the clip
             ".format(audio.size / (RATE * 2.0), peak(audio))",
         )

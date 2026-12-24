@@ -23,4 +23,12 @@ class KeyFeedbackTest {
         assertFalse(on.sounds(RINGER_MODE_SILENT))
         assertFalse(FeedbackPrefs(sound = false).sounds(RINGER_MODE_NORMAL))
     }
+
+    @Test fun saysWhenThePhoneIsWhatSilencesIt() {
+        assertFalse(FeedbackPrefs.silenced(RINGER_MODE_NORMAL, systemVolume = 5, muted = false))
+        assertTrue(FeedbackPrefs.silenced(RINGER_MODE_SILENT, systemVolume = 0, muted = true)) // also Do Not Disturb
+        assertTrue(FeedbackPrefs.silenced(RINGER_MODE_VIBRATE, systemVolume = 0, muted = true))
+        assertTrue(FeedbackPrefs.silenced(RINGER_MODE_NORMAL, systemVolume = 0, muted = false))
+        assertTrue(FeedbackPrefs.silenced(RINGER_MODE_NORMAL, systemVolume = 5, muted = true))
+    }
 }
