@@ -376,7 +376,8 @@ class TapWord {
             val keys = final.map { c -> if (boxes.any { it.key == c }) c else unaccented(c) }
             val changes = changed(draft, keys) ?: continue
             fun box(key: Char) = boxes.firstOrNull { it.key == key }
-            if (changes.any { (raw, key) -> box(key)?.nextTo(box(raw.key)!!) != true }) continue
+            // A letter typed on another layout (🌐) has no key among these.
+            if (changes.any { (raw, key) -> box(raw.key)?.let { box(key)?.nextTo(it) } != true }) continue
             for ((raw, key) in changes) if (!raw.centred()) misses[raw] = raw.on(key, insteadOf = raw.key)!!
         }
         return misses.values.toList()

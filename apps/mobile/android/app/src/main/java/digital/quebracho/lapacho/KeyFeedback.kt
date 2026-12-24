@@ -1,11 +1,16 @@
 package digital.quebracho.lapacho
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.SoundPool
 import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.provider.Settings
+import digital.quebracho.lapacho.app.R
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -37,8 +42,8 @@ data class FeedbackPrefs(val vibrate: Boolean = true, val sound: Boolean = false
 
 /** The phone's side of [KeyFeedback]: each of these calls a system service and may wait for it. */
 interface KeyOutput {
-    /** Gets the sound ready to play at once. */
-    fun load()
+    /** Gets the sound ready to play at once, or lets go of it. */
+    fun load(on: Boolean)
     fun ringerMode(): Int
     fun click()
     fun buzz()
@@ -59,8 +64,9 @@ class KeyFeedback(private val phone: KeyOutput) {
 
     @Volatile var prefs = FeedbackPrefs()
         set(value) {
+            val changed = value.sound != field.sound
             field = value
-            if (value.sound) run(phone::load)
+            if (changed) run { phone.load(value.sound) }
         }
 
     /** Skipped while an earlier one is still going: a late buzz is worse than none. */
@@ -77,8 +83,9 @@ class KeyFeedback(private val phone: KeyOutput) {
     private fun play(now: FeedbackPrefs) {
         if (!now.vibrate && !now.sound) return
         run {
-            if (now.vibrate) phone.buzz()
+            // The sound first: the buzz is the one that can take its time.
             if (now.sound && now.sounds(phone.ringerMode())) phone.click()
+            if (now.vibrate) phone.buzz()
         }
     }
 
@@ -97,18 +104,36 @@ class KeyFeedback(private val phone: KeyOutput) {
     }
 }
 
-class PhoneOutput(context: Context) : KeyOutput {
+class PhoneOutput(private val context: Context) : KeyOutput {
     private val vibrator = context.getSystemService(Vibrator::class.java)
     private val audio = context.getSystemService(AudioManager::class.java)
 
-    // Android asks for this before the first one. With the phone's touch sounds
-    // off nobody else does, and then it opens the file on every key.
-    override fun load() = audio.loadSoundEffects()
+    private var pool: SoundPool? = null
+    private var sound = 0
+
+    /**
+     * A click of our own (tools/key_click.py): Android's, playSoundEffect(),
+     * stayed silent on a phone where nothing was muted. It plays as a touch
+     * sound does, at the system volume.
+     */
+    override fun load(on: Boolean) {
+        pool?.release()
+        pool = null
+        if (!on) return
+        val ready = CountDownLatch(1)
+        pool = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(TOUCH).build().apply {
+            setOnLoadCompleteListener { _, _, _ -> ready.countDown() }
+            sound = load(context, R.raw.key_click, 1)
+        }
+        // We are on the feedback's own thread: the first key after this one sounds.
+        ready.await(1, TimeUnit.SECONDS)
+    }
 
     override fun ringerMode() = audio.ringerMode
 
-    // With a volume of its own, Android skips the system's touch sounds switch.
-    override fun click() = audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, VOLUME)
+    override fun click() {
+        pool?.play(sound, VOLUME, VOLUME, 1, 0, 1f)
+    }
 
     override fun buzz() = vibrate(VibrationEffect.createOneShot(PRESS_MS, VibrationEffect.DEFAULT_AMPLITUDE))
 
@@ -118,13 +143,18 @@ class PhoneOutput(context: Context) : KeyOutput {
         // Said out loud: left to guess, Android took one of the two for something else.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
-        } else {
-            vibrator.vibrate(effect)
+        } else if (Settings.System.getInt(context.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0) {
+            // Older Androids leave the phone's touch vibration switch to the app.
+            vibrator.vibrate(effect, TOUCH)
         }
     }
 
     private companion object {
         const val PRESS_MS = 15L
         const val VOLUME = 0.5f
+        val TOUCH: AudioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
     }
 }

@@ -388,6 +388,11 @@ class LapachoIme : InputMethodService() {
         return ic.getTextBeforeCursor(1, 0)?.isEmpty() != true || ic.getTextAfterCursor(1, 0)?.isEmpty() != true
     }
 
+    override fun onDestroy() {
+        feedback.prefs = FeedbackPrefs(vibrate = false, sound = false) // lets go of the sound
+        super.onDestroy()
+    }
+
     override fun onFinishInputView(finishingInput: Boolean) {
         // Don't keep decrypted items around once the keyboard is gone.
         searchPool = null
@@ -643,13 +648,8 @@ class LapachoIme : InputMethodService() {
     private fun showSuggestions(): Boolean {
         val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
         if (word.length < MIN_PREFIX) return false
-        val predictor = predictor // the first lookup loads it; keep that out of the timing
-        val t0 = System.nanoTime()
         val hits = predictor.suggest(word, SUGGESTIONS.toUInt())
         val fixes = if (hits.isEmpty()) predictor.correct(word, SUGGESTIONS.toUInt()) else emptyList()
-        // Lengths and counts, never the words themselves: this is a keyboard,
-        // and what gets typed is exactly what must not end up in a log.
-        Log.i(TAG, "suggest: ${word.length}-letter prefix, ${hits.size} hits, ${fixes.size} fixes in ${(System.nanoTime() - t0) / 1000}µs")
         for (hit in (fixes + hits).distinct().take(SUGGESTIONS)) {
             pasteStrip.addView(pasteButton(hit) { commitSuggestion(hit) })
         }
@@ -701,7 +701,6 @@ class LapachoIme : InputMethodService() {
                     lexicon = lexicon + word
                     predictors.clear()
                     justLearned = word
-                    Log.i(TAG, "learned a ${word.length}-letter word")
                     popup.dismiss()
                     refreshStrip()
                 },
@@ -1418,10 +1417,7 @@ class LapachoIme : InputMethodService() {
 
         private fun decode() {
             val (letters, centres) = keys()
-            val t0 = System.nanoTime()
             val words = predictor.swipe(points.toList(), letters, centres, keyWidth(), SUGGESTIONS.toUInt())
-            // Counts and timing only, never the words: see [showSuggestions].
-            Log.i(TAG, "swipe: ${points.size / 2} points, ${words.size} words in ${(System.nanoTime() - t0) / 1000}µs")
             commitSwiped(words.map(::swipeCase))
         }
     }

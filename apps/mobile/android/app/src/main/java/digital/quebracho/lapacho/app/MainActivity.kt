@@ -771,6 +771,7 @@ class MainActivity : AppCompatActivity() {
                 feedback.sample(FeedbackPrefs(vibrate = on && i == 0, sound = on && i == 1))
             }
             .setPositiveButton(R.string.close, null)
+            .setOnDismissListener { feedback.prefs = FeedbackPrefs(vibrate = false, sound = false) }
             .show()
     }
 

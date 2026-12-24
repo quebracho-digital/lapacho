@@ -20,9 +20,23 @@ letter, which made the keyboard too slow to use on a real phone. Vibration and
 sound now run on their own, and a key pressed while the last buzz is still being
 asked for goes without one.
 
-**KEY PRESS** says when the phone is muting the key sound, which Do Not Disturb and
-a system volume of 0 do even if the ringer looks normal, and ticking a box plays what
-it turns on.
+On Android 8 to 12 vibration now follows the phone's touch vibration switch, as
+it already did on later ones.
+
+### Keyboard — the key sound is our own (`0.1.58`)
+
+On at least one phone the sound switch did nothing, with nothing muted: the
+keyboard asked Android for its key click and Android stayed silent. It now plays
+a short click that comes with the app, the same for every key. **KEY PRESS** says
+when the phone is muting it, which Do Not Disturb and a system volume of 0 do even
+if the ringer looks normal, and ticking a box plays what it turns on.
+
+### Keyboard — small fixes (`0.1.58`)
+
+- The system log no longer gets the length of each word typed or how long its
+  suggestions took. It never held the letters, since `0.1.57`.
+- *Learn my taps* no longer closes the keyboard when a corrected word has letters
+  of two layouts, such as Spanish and Hebrew.
 
 ### Keyboard — more room between the keys (`0.1.57`)
 

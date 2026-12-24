@@ -177,6 +177,16 @@ class TapZonesTest {
         assertFalse(taps.any { it.key == 'n' })
     }
 
+    /** 🌐 in the middle of a word: a Hebrew letter has no key on the Spanish layout. */
+    @Test fun aLetterFromAnotherLayoutTeachesNothing() {
+        val word = TapWord()
+        word.typed('c', 0f, 0f)
+        word.typed('ש', 10f, 10f, listOf(KeyBox('ש', 0f, 0f, 100f, 140f)))
+        word.write("mo")
+        word.replaced("cשmo", "como", spanish::contains)
+        assertEquals(emptyList<String>(), word.settle().pairs())
+    }
+
     @Test fun aLetterLeftOutOrDoubledIsNotAMiss() {
         for (draft in listOf("cmo", "coomo", "ccomo")) {
             val word = TapWord()

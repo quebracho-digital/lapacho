@@ -18,7 +18,8 @@ class SlowFeedbackTest {
         val buzzes = AtomicInteger()
         val clicks = AtomicInteger()
         val loads = AtomicInteger()
-        override fun load() { loads.incrementAndGet() }
+        val unloads = AtomicInteger()
+        override fun load(on: Boolean) { if (on) loads.incrementAndGet() else unloads.incrementAndGet() }
         override fun ringerMode() = AudioManager.RINGER_MODE_NORMAL
         override fun click() { clicks.incrementAndGet() }
         override fun buzz() {
@@ -70,10 +71,13 @@ class SlowFeedbackTest {
         feedback.rejected()
         assertTrue(phone.ticks.await(2, SECONDS))
         assertEquals(0, phone.loads.get())
-        feedback.prefs = FeedbackPrefs(vibrate = false, sound = true)
+        // Once, however many times the keyboard opens; and let go when switched off.
+        repeat(3) { feedback.prefs = FeedbackPrefs(vibrate = false, sound = true) }
+        feedback.prefs = FeedbackPrefs(vibrate = false, sound = false)
         val until = System.nanoTime() + SECONDS.toNanos(2)
-        while (phone.loads.get() == 0 && System.nanoTime() < until) Thread.sleep(5)
+        while (phone.unloads.get() == 0 && System.nanoTime() < until) Thread.sleep(5)
         assertEquals(1, phone.loads.get())
+        assertEquals(1, phone.unloads.get())
     }
 
     /** Ticking the box loads the sound first: that must not swallow the sample. */
