@@ -209,8 +209,8 @@ exceptions, both deliberate. The first: hold a word the dictionary does not know
 offers to learn it, one word per press. What is kept is that word and nothing
 around it, in an encrypted list the app shows in full and can forget entry by
 entry. The second, off by default and off again after 7 days: *Learn my taps*
-measures where your finger lands on each key, as counts and averages per key,
-never the text. There is no background language model, and dictionaries for other
+measures where your finger lands on each key, corrected words included, as
+counts and averages per key, never the text. There is no background language model, and dictionaries for other
 languages are imported from a file rather than downloaded — the keyboard has
 no network permission and is not getting one. The reasoning is
 in [`docs/DECISIONS.md`](docs/DECISIONS.md).

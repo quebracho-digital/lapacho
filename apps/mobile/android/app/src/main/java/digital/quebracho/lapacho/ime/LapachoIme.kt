@@ -161,6 +161,8 @@ class LapachoIme : InputMethodService() {
     private var taps = TapLearning()
     private var learned = TapZones()
     private val tapWord = TapWord()
+    // The keyboard's shape when the word in [tapWord] was typed; see [profile].
+    private var tapProfile = ""
     private lateinit var learningBar: TextView
     // Long-press alternates: [BASE_LONG_PRESS] plus what the dictionaries
     // of the layout on screen add (ñ comes from Spanish's).
@@ -371,7 +373,7 @@ class LapachoIme : InputMethodService() {
      * time: two copies of the file a word apart would spell its letters.
      */
     private fun saveTaps() {
-        tapWord.clear()
+        leaveWord()
         if (learned.count() < SAVE_TAPS) return
         tapStore.merge(taps.until, learned)
         learned = TapZones()
@@ -392,7 +394,14 @@ class LapachoIme : InputMethodService() {
     private fun learnWord() {
         if (!learning()) return tapWord.clear()
         val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
-        learned.add(profile(), tapWord.finished(word, predictor::knows))
+        tapProfile = profile()
+        tapWord.finished(word, predictor::knows)
+    }
+
+    /** No going back into the last word: what it teaches counts, and the rest is forgotten. */
+    private fun leaveWord() {
+        learned.add(tapProfile, tapWord.settle())
+        tapWord.clear()
     }
 
     /** The keyboard's shape: how the phone is held, and its letter rows. */
@@ -508,6 +517,7 @@ class LapachoIme : InputMethodService() {
 
     /** Types [phrase] and a space, and offers what comes after it in turn. */
     private fun commitPhrase(phrase: String) {
+        leaveWord()
         commitText("$phrase ")
         autoSpace = true
         refreshStrip()
@@ -607,6 +617,10 @@ class LapachoIme : InputMethodService() {
     /** Replaces the word being typed with [word], plus the space after it. */
     private fun commitSuggestion(word: String) {
         val typed = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
+        if (learning()) {
+            tapProfile = profile()
+            tapWord.replaced(typed, word, predictor::knows)
+        }
         currentInputConnection?.deleteSurroundingText(typed.length, 0)
         commitText("$word ")
         autoSpace = true
@@ -744,8 +758,11 @@ class LapachoIme : InputMethodService() {
     private fun backspace() {
         if (!searching) {
             autoSpace = false
-            guess?.onDelete(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty())
-            tapWord.deleted()
+            if (guess != null || learning()) {
+                val before = currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty()
+                guess?.onDelete(before)
+                if (learning()) tapWord.deleted(before.lastOrNull())
+            }
             currentInputConnection?.deleteSurroundingText(1, 0)
             refreshStripSoon()
             return
@@ -758,9 +775,11 @@ class LapachoIme : InputMethodService() {
     private fun backspaceWord() {
         if (!searching) {
             autoSpace = false
-            tapWord.clear()
             val ic = currentInputConnection ?: return
-            ic.deleteSurroundingText(wordDeleteLength(ic.getTextBeforeCursor(WORD_LOOKBEHIND, 0) ?: ""), 0)
+            val before = ic.getTextBeforeCursor(WORD_LOOKBEHIND, 0) ?: ""
+            val length = wordDeleteLength(before)
+            if (learning()) before.takeLast(length).reversed().forEach { tapWord.deleted(it) }
+            ic.deleteSurroundingText(length, 0)
             refreshStrip()
             return
         }
@@ -792,6 +811,7 @@ class LapachoIme : InputMethodService() {
         // Paste = commit the RAW content, intact — same rule as desktop's
         // copy_item: masking is a display-only concern, never applied to
         // what actually gets typed.
+        leaveWord()
         repo.raw(item)?.let(::commitText)
     }
 
@@ -1302,6 +1322,7 @@ class LapachoIme : InputMethodService() {
         val word = words.firstOrNull() ?: return
         val before = currentInputConnection?.getTextBeforeCursor(1, 0)
         val gap = if (before.isNullOrEmpty() || before.last().isWhitespace()) "" else " "
+        leaveWord()
         commitText("$gap$word ")
         autoSpace = true
         if (shift == Shift.ONCE) {
@@ -1316,6 +1337,7 @@ class LapachoIme : InputMethodService() {
     private fun replaceSwiped(typed: String, other: String) {
         val ic = currentInputConnection ?: return
         if (ic.getTextBeforeCursor(typed.length + 1, 0)?.toString() == "$typed ") {
+            leaveWord()
             ic.deleteSurroundingText(typed.length + 1, 0)
             commitText("$other ")
             autoSpace = true
@@ -1359,9 +1381,10 @@ class LapachoIme : InputMethodService() {
             if (learning()) tapWord.space(tapAt.second - 1.5f)
             return
         }
-        // The last word ended some other way (picked from the strip, swiped).
-        if (word.isEmpty()) tapWord.startWord()
-        if (learning()) tapWord.typed(meant, x, y, boxes)
+        if (learning()) {
+            if (word.isEmpty()) learned.add(tapProfile, tapWord.startWord())
+            tapWord.typed(meant, x, y, boxes)
+        }
         type(shifted(meant.toString()))
         settleGuess(finished = false)
     }
@@ -1402,6 +1425,8 @@ class LapachoIme : InputMethodService() {
         val before = ic.getTextBeforeCursor(2 * WORD_LOOKBEHIND, 0)?.toString() ?: return
         val whole = pending.joined(before, finished, ::isPrefix, predictor::knows) ?: return
         guess = null
+        // Its letters are part of another word now.
+        leaveWord()
         ic.beginBatchEdit()
         // The word as typed is [whole] without its letter; the space makes up for it.
         ic.deleteSurroundingText(whole.length, 0)

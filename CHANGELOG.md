@@ -4,6 +4,16 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — *Learn my taps* learns from the whole corrected word (`0.1.57`)
+
+Until now only a letter deleted and retyped at once counted as a slip. Now going
+back over a finished word, deleting it whole or taking the strip's correction
+counts too: the word as it was is compared with the word it became, and each
+letter that landed on the key next door teaches that pair of keys. Both words
+stay in memory only until the next word starts; the file holds the same numbers per key
+as before. Nothing is learned if the new word is not a known one, or is not
+the same word better typed.
+
 ### Keyboard — a high tap no longer pastes a clip (`0.1.57`)
 
 There is now a 10 dp gap between the paste strip and the row of keys under it.

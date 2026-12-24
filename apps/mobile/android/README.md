@@ -43,8 +43,8 @@ app and the keyboard (IME), which capture and paste the clipboard.
 - **Tap zones, opt-in.** `ime/TapZones.kt` reads a tap against borders moved by
   the user's own offsets, learned only while the learning mode is on
   (`TapLearning.kt`: one plain file, `files/tap-zones`, per-key counts and
-  sums). `TapWord` holds the word being typed, in memory, until it proves to be
-  a known one. Why it can't tell what was typed: `docs/DECISIONS.md`, and
+  sums). `TapWord` holds the word being typed and the one before it, in memory,
+  until the next one starts, and compares a corrected word with what it was. Why it can't tell what was typed: `docs/DECISIONS.md`, and
   `TapZonesTest`.
 
 ## Module layout

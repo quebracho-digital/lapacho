@@ -284,6 +284,11 @@ settings) and the keyboard measures how far from each key's centre your finger
 lands. After 30 taps on a key it starts moving the invisible border with the
 keys around it, by a quarter of a key at most. The keys you see never move.
 
+Correcting is what teaches it most, however you do it: deleting the letter,
+going back over the word, or taking the word the strip offers. It compares the
+two words, notes which keys got mixed up, and forgets both when you start the
+next word.
+
 - **Kept, on this phone only:** for each key, and each pair of keys you mix up,
   how many taps, their average offset and their spread. The counts show how
   often you type each letter.

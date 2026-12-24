@@ -1,6 +1,7 @@
 package digital.quebracho.lapacho.ime
 
 import digital.quebracho.lapacho.ime.LapachoIme.Companion.meantKey
+import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -207,63 +208,185 @@ class TapZones {
 }
 
 /**
- * The taps of the word being typed, in memory only. They become numbers in
- * [TapZones] when the word ends and turns out to be one the keyboard knows,
- * typed key by key; anything else is dropped.
+ * The taps of the word being typed, in memory only, and of the one before it
+ * until the next word starts: backspacing into it to fix it must still count
+ * as the correction it is. A word becomes numbers in [TapZones] when it turns
+ * out to be one the keyboard knows, typed key by key; the text itself is
+ * dropped there and then.
+ *
+ * A correction is the word as it stood before each run of backspaces (a
+ * draft) against the word that came out in the end: see [corrections].
  */
 class TapWord {
-    private class Raw(val key: Char, val x: Float, val y: Float)
+    private class Raw(val key: Char, val x: Float, val y: Float, val boxes: List<KeyBox>) {
+        /** The same touch, as a tap meant for [key]; null if there is no such key. */
+        fun on(key: Char, insteadOf: Char? = null): Tap? =
+            boxes.firstOrNull { it.key == key }?.let { Tap(key, it.dx(x), it.dy(y), insteadOf) }
+    }
 
-    private val taps = ArrayList<Tap>()
-    private val raw = ArrayList<Raw>()
-    private val misses = ArrayList<Tap>()
-    // The farthest letter just deleted: what the next one stands in for.
-    private var undone: Raw? = null
+    /** [lead] is the space before the word. */
+    private class Word(var lead: Tap? = null, val raw: ArrayList<Raw> = ArrayList(), val drafts: ArrayList<List<Raw>> = ArrayList()) {
+        fun text() = raw.joinToString("") { it.key.toString() }
+    }
+
+    private var word = Word()
+    /** Inside a run of backspaces: its draft is already kept. */
+    private var deleting = false
+
+    // The word before the cursor's, the characters typed after it, and what it
+    // teaches unless the user goes back into it.
+    private var ended: Word? = null
+    private var after = 0
+    private var pending: List<Tap> = emptyList()
 
     fun typed(key: Char, x: Float, y: Float, boxes: List<KeyBox>) {
-        val box = boxes.firstOrNull { it.key == key } ?: return clear()
-        val wrong = undone
-        undone = null
-        if (wrong != null && wrong.key != key && boxes.firstOrNull { it.key == wrong.key }?.nextTo(box) == true) {
-            // Before the tap that replaced it, and not one of the word's letters.
-            misses += Tap(key, box.dx(wrong.x), box.dy(wrong.y), insteadOf = wrong.key)
-        }
-        taps += Tap(key, box.dx(x), box.dy(y))
-        raw += Raw(key, x, y)
+        if (boxes.none { it.key == key }) return clear()
+        ended = null
+        pending = emptyList()
+        deleting = false
+        word.raw += Raw(key, x, y, boxes)
     }
 
-    /** The space bar, or a low tap read as one: only how high it landed says anything. */
+    /** The space bar, or a low tap read as one, after [finished]: only how high it landed says anything. */
     fun space(dy: Float) {
-        clear()
-        taps += Tap(TapZones.SPACE, 0f, dy)
-        raw += Raw(TapZones.SPACE, 0f, 0f)
+        word.lead = Tap(TapZones.SPACE, 0f, dy)
     }
 
-    /** The next letter starts a word: letters still here belong to one that ended without [finished]. */
-    fun startWord() {
-        if (taps.any { it.key != TapZones.SPACE }) clear()
+    /**
+     * The next letter starts a word, so the last one stays as it is: returns
+     * what it teaches. Letters still here belong to one that ended without [finished].
+     */
+    fun startWord(): List<Tap> {
+        if (word.raw.isNotEmpty()) word = Word()
+        return settle()
     }
 
-    fun deleted() {
-        undone = raw.removeLastOrNull()?.takeIf { it.key != TapZones.SPACE }
-        taps.removeLastOrNull()
+    /** What the last finished word teaches, handed over once. */
+    fun settle(): List<Tap> = pending.also {
+        pending = emptyList()
+        ended = null
     }
 
-    fun finished(word: String, knows: (String) -> Boolean): List<Tap> {
-        val typed = taps.filter { it.key != TapZones.SPACE }.joinToString("") { it.key.toString() }
-        val ok = typed.isNotEmpty() && typed == word.lowercase() && knows(typed)
-        val learned = if (ok) taps + misses else emptyList()
-        clear()
-        return learned
+    /**
+     * [char], the one before the cursor, is about to be deleted. If it is not
+     * the one expected, the cursor moved or the app changed the text, and
+     * nothing here can be trusted.
+     */
+    fun deleted(char: Char?) {
+        val last = word.raw.lastOrNull()
+        when {
+            char == null -> clear()
+            last != null && last.key == char.lowercaseChar() -> {
+                if (!deleting) word.drafts += word.raw.toList()
+                deleting = true
+                // Not removeLast(): compiled against SDK 35 that is a method older Androids lack.
+                word.raw.removeAt(word.raw.lastIndex)
+            }
+            last == null && !char.isLetter() && after > 0 && ended != null -> {
+                word.lead = null
+                if (--after == 0) {
+                    word = ended!!
+                    ended = null
+                    pending = emptyList()
+                }
+            }
+            else -> clear()
+        }
+    }
+
+    /** A character that is no letter was typed after [text]. */
+    fun finished(text: String, knows: (String) -> Boolean) {
+        val done = word
+        deleting = false
+        if (done.raw.isEmpty()) {
+            word = Word()
+            if (ended != null) after++
+            return
+        }
+        val typed = done.text()
+        if (typed != text.lowercase()) return clear()
+        end(done, if (knows(typed)) listOfNotNull(done.lead) + done.raw.mapNotNull { it.on(it.key) } + corrections(done.drafts, typed) else emptyList())
+    }
+
+    /** The strip put [by] and a space in the place of [text]: the letters of [by] were not tapped, but the wrong ones were. */
+    fun replaced(text: String, by: String, knows: (String) -> Boolean) {
+        val done = word
+        if (done.raw.isEmpty() || done.text() != text.lowercase() || !knows(by.lowercase())) return clear()
+        end(Word(), corrections(done.drafts + listOf(done.raw.toList()), by.lowercase()))
+    }
+
+    private fun end(done: Word, teaches: List<Tap>) {
+        ended = done
+        after = 1
+        pending = teaches
+        word = Word()
+        deleting = false
     }
 
     fun clear() {
-        taps.clear()
-        raw.clear()
-        misses.clear()
-        undone = null
+        word = Word()
+        ended = null
+        pending = emptyList()
+        after = 0
+        deleting = false
     }
+
+    /**
+     * The taps of [drafts] that [final] puts on the key beside the one they
+     * typed. A draft counts only if it is the same word badly tapped: at most
+     * [MAX_EDITS] letters apart, fewer in a short word, and every changed
+     * letter a neighbour of the right one. Anything else is a change of mind.
+     */
+    private fun corrections(drafts: List<List<Raw>>, final: String): List<Tap> {
+        val misses = LinkedHashMap<Raw, Tap>() // a slip that is in two drafts is still one tap
+        for (draft in drafts) {
+            val boxes = draft.firstOrNull()?.boxes ?: continue
+            // The key that types each letter: ó is on o, ñ has its own where it is drawn.
+            val keys = final.map { c -> if (boxes.any { it.key == c }) c else unaccented(c) }
+            val changes = changed(draft, keys) ?: continue
+            fun box(key: Char) = boxes.firstOrNull { it.key == key }
+            if (changes.any { (raw, key) -> box(key)?.nextTo(box(raw.key)!!) != true }) continue
+            for ((raw, key) in changes) misses[raw] = raw.on(key, insteadOf = raw.key)!!
+        }
+        return misses.values.toList()
+    }
+
+    /**
+     * The letters of [draft] that [final] has as another, or null if they are
+     * not the same word. Levenshtein's distance, against as much of [final]
+     * as the draft had reached: what comes after was not typed yet.
+     */
+    private fun changed(draft: List<Raw>, final: List<Char>): List<Pair<Raw, Char>>? {
+        val d = Array(draft.size + 1) { i -> IntArray(final.size + 1) { j -> if (i == 0) j else i } }
+        for (i in 1..draft.size) for (j in 1..final.size) {
+            val swap = d[i - 1][j - 1] + if (draft[i - 1].key == final[j - 1]) 0 else 1
+            d[i][j] = minOf(swap, d[i - 1][j] + 1, d[i][j - 1] + 1)
+        }
+        var i = draft.size
+        // Of the ends as close as each other, the one with as many letters.
+        var j = final.indices.map { it + 1 }.minWithOrNull(compareBy({ d[i][it] }, { abs(it - i) })) ?: return null
+        if (d[i][j] > minOf(MAX_EDITS, final.size / 2)) return null
+        val out = ArrayList<Pair<Raw, Char>>()
+        while (i > 0 && j > 0) {
+            val same = draft[i - 1].key == final[j - 1]
+            when {
+                d[i][j] == d[i - 1][j - 1] + (if (same) 0 else 1) -> {
+                    if (!same) out += draft[i - 1] to final[j - 1]
+                    i--; j--
+                }
+                d[i][j] == d[i - 1][j] + 1 -> i--
+                else -> j--
+            }
+        }
+        return out.asReversed()
+    }
+
+    private fun unaccented(c: Char): Char = Normalizer.normalize(c.toString(), Normalizer.Form.NFD).first()
 
     private fun KeyBox.nextTo(o: KeyBox): Boolean =
         abs((left + width / 2) - (o.left + o.width / 2)) < 1.6f * width && abs(top - o.top) < 1.1f * height
+
+    private companion object {
+        const val MAX_EDITS = 2
+    }
 }

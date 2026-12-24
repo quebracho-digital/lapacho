@@ -19,15 +19,23 @@ class TapZonesTest {
         val word = TapWord()
         for (w in text.split(" ")) {
             for (c in w) word.typed(c, dx, dy)
-            zones.add("P", word.finished(w, knows))
+            zones.add("P", word.done(w, knows))
             word.space(dy)
         }
         return zones
     }
 
+    private var lastTyped = ' '
     private fun TapWord.typed(c: Char, dx: Float, dy: Float) = box(c).let {
+        lastTyped = c
         typed(c, it.left + (0.5f + dx) * it.width, it.top + (0.5f + dy) * it.height, boxes)
     }
+
+    // What a finished word teaches, once the next one starts.
+    private fun TapWord.done(w: String, knows: (String) -> Boolean): List<Tap> { finished(w, knows); return settle() }
+
+    /** Backspace after [text]: nothing given, the letter just typed. */
+    private fun TapWord.back(text: String = "") { if (text.isEmpty()) deleted(lastTyped) else for (c in text.reversed()) deleted(c) }
 
     // --- What is stored ---
 
@@ -57,10 +65,10 @@ class TapZonesTest {
     @Test fun aWordNotTypedKeyByKeyLeavesNothing() {
         val word = TapWord()
         for (c in "hol") word.typed(c, 0f, 0f)
-        assertTrue(word.finished("hola", { true }).isEmpty()) // completed from the strip
+        assertTrue(word.done("hola", { true }).isEmpty()) // completed from the strip
         for (c in "hola") word.typed(c, 0f, 0f)
         word.clear()
-        assertTrue(word.finished("hola", { true }).isEmpty())
+        assertTrue(word.done("hola", { true }).isEmpty())
     }
 
     /** "hol" finished from the strip, then "va": the first word's letters must not spoil, or join, the second. */
@@ -69,14 +77,14 @@ class TapZonesTest {
         for (c in "hol") word.typed(c, 0f, 0f)
         word.startWord()
         for (c in "va") word.typed(c, 0f, 0f)
-        assertEquals("va", word.finished("va", { true }).joinToString("") { it.key.toString() })
+        assertEquals("va", word.done("va", { true }).joinToString("") { it.key.toString() })
     }
 
     @Test fun finishingForgetsTheWord() {
         val word = TapWord()
         for (c in "hola") word.typed(c, 0f, 0f)
-        assertEquals(4, word.finished("hola", { true }).size)
-        assertTrue(word.finished("hola", { true }).isEmpty())
+        assertEquals(4, word.done("hola", { true }).size)
+        assertTrue(word.done("hola", { true }).isEmpty())
     }
 
     @Test fun whatIsWrittenReadsBackTheSame() {
@@ -94,9 +102,9 @@ class TapZonesTest {
         val word = TapWord()
         word.typed('c', 0f, 0f)
         word.typed('p', -0.4f, 0f)
-        word.deleted()
+        word.back()
         for (c in "omo") word.typed(c, 0f, 0f)
-        val taps = word.finished("como", { true })
+        val taps = word.done("como", { true })
         val miss = taps.single { it.insteadOf != null }
         assertEquals('p', miss.insteadOf)
         assertEquals('o', miss.key)
@@ -107,9 +115,128 @@ class TapZonesTest {
     @Test fun aLetterDeletedForAFarOneIsAChangeOfMind() {
         val word = TapWord()
         word.typed('q', 0f, 0f)
-        word.deleted()
+        word.back()
         for (c in "como") word.typed(c, 0f, 0f)
-        assertTrue(word.finished("como", { true }).none { it.insteadOf != null })
+        assertTrue(word.done("como", { true }).none { it.insteadOf != null })
+    }
+
+    // --- Whole corrected words ---
+
+    private val spanish = setOf("como", "hola", "canción", "cono", "casa", "gato", "no", "mi")
+    private fun TapWord.write(w: String) { for (c in w) typed(c, 0f, 0f) }
+    private fun List<Tap>.pairs() = filter { it.insteadOf != null }.map { "${it.insteadOf}>${it.key}" }
+
+    /** "cpmo ", noticed after the space: back to the p and on again. */
+    @Test fun aWordCorrectedAfterTheSpaceTeachesTheKeyThatWasMeant() {
+        val word = TapWord()
+        word.typed('c', 0f, 0f)
+        word.typed('p', -0.4f, 0f)
+        word.write("mo")
+        word.finished("cpmo", spanish::contains)
+        word.space(0f)
+        word.back("pmo ")
+        word.write("omo")
+        val taps = word.done("como", spanish::contains)
+        assertEquals(listOf("p>o"), taps.pairs())
+        assertEquals(0.6f, taps.single { it.insteadOf != null }.dx, 0.001f)
+        assertEquals("como", taps.filter { it.insteadOf == null }.joinToString("") { it.key.toString() })
+    }
+
+    @Test fun aWordDeletedWholeAndTypedAgainTeachesToo() {
+        val word = TapWord()
+        word.write("cpmi")
+        word.finished("cpmi", spanish::contains)
+        word.space(0f)
+        word.back("cpmi ")
+        assertTrue(word.startWord().isEmpty())
+        word.write("como")
+        assertEquals(listOf("p>o", "i>o"), word.done("como", spanish::contains).pairs())
+    }
+
+    @Test fun aCorrectionPickedFromTheStripTeachesOnlyTheWrongKeys() {
+        val word = TapWord()
+        word.write("canciin")
+        word.replaced("canciin", "canción", spanish::contains)
+        val taps = word.settle()
+        assertEquals(listOf("i>o"), taps.pairs())
+        assertEquals(1, taps.size)
+    }
+
+    /** "cono" is a word, but it was a slip: it must not teach that the n was right. */
+    @Test fun aKnownWordThatGetsCorrectedCountsOnce() {
+        val word = TapWord()
+        word.write("cono")
+        word.finished("cono", spanish::contains)
+        word.space(0f)
+        word.back("no ")
+        word.write("mo")
+        val taps = word.done("como", spanish::contains)
+        assertEquals(listOf("n>m"), taps.pairs())
+        assertEquals(4, taps.count { it.insteadOf == null })
+        assertFalse(taps.any { it.key == 'n' })
+    }
+
+    @Test fun aLetterLeftOutOrDoubledIsNotAMiss() {
+        for (draft in listOf("cmo", "coomo", "ccomo")) {
+            val word = TapWord()
+            word.write(draft)
+            word.replaced(draft, "como", spanish::contains)
+            assertEquals(draft, emptyList<String>(), word.settle().pairs())
+        }
+    }
+
+    /** Another word, not the same one better typed: too many letters, far keys, or too short to tell. */
+    @Test fun aChangeOfMindTeachesNothing() {
+        for ((draft, final) in listOf("hola" to "como", "xpmi" to "como", "casa" to "gato", "mi" to "no")) {
+            val word = TapWord()
+            word.write(draft)
+            word.back(draft)
+            word.write(final)
+            assertEquals("$draft $final", emptyList<String>(), word.done(final, spanish::contains).pairs())
+        }
+    }
+
+    /** A password in an ordinary field, corrected on the way: no known word, no trace. */
+    @Test fun aCorrectedPasswordTeachesNothing() {
+        val word = TapWord()
+        word.write("hunterqx")
+        word.back("qx")
+        word.write("wx")
+        assertTrue(word.done("hunterwx", spanish::contains).isEmpty())
+        word.write("xkpq")
+        word.finished("xkpq", spanish::contains)
+        word.back("q ")
+        word.write("w")
+        assertTrue(word.done("xkpw", spanish::contains).isEmpty())
+    }
+
+    /** The cursor went somewhere else: what is deleted there is not what was typed. */
+    @Test fun aDeletionElsewhereForgetsEverything() {
+        val word = TapWord()
+        word.write("cpmo")
+        word.back("x")
+        word.write("omo")
+        assertTrue(word.done("como", spanish::contains).isEmpty())
+        word.write("como")
+        word.finished("como", spanish::contains)
+        word.space(0f)
+        word.back("a ")
+        assertTrue(word.settle().isEmpty())
+    }
+
+    /** What is written after a correction is per-key numbers: neither word, and no more pairs than were mixed up. */
+    @Test fun aCorrectionLeavesNoWordBehind() {
+        val word = TapWord()
+        word.write("cpmo")
+        word.finished("cpmo", spanish::contains)
+        word.space(0f)
+        word.back("cpmo ")
+        word.write("como")
+        val zones = TapZones().apply { add("P", word.done("como", spanish::contains)) }
+        val out = zones.write()
+        assertEquals(listOf("k P c", "k P m", "k P o", "m P p o"), out.trim().lines().map { it.replace(Regex("""( -?\d+){5}$"""), "") })
+        for (w in listOf("como", "cpmo")) assertFalse(w in out || w in zones.report())
+        assertTrue(word.settle().isEmpty())
     }
 
     // --- The zones ---
@@ -199,7 +326,12 @@ class TapZonesTest {
      * sees the key at), typing real words: the keys they miss are read right
      * more often after learning, and no other key gets worse.
      */
-    @Test fun aBiasedTypistMissesLess() {
+    @Test fun aBiasedTypistMissesLess() = biasedTypist(late = false)
+
+    /** The same hand, but the mistakes are only seen when the word is done. */
+    @Test fun aBiasedTypistWhoCorrectsWholeWordsMissesLess() = biasedTypist(late = true)
+
+    private fun biasedTypist(late: Boolean) {
         val dict = File("src/main/assets/dict/es.txt").readLines().filter { !it.startsWith("#") }
             .map { it.substringBefore(' ') }.filter { w -> w.all { c -> boxes.any { it.key == c } } }.take(5000)
         val known = dict.toHashSet()
@@ -239,6 +371,24 @@ class TapZonesTest {
         repeat(3000) {
             val w = dict[(r.nextDouble() * r.nextDouble() * dict.size).toInt()]
             val word = TapWord()
+            if (late) {
+                // Looks up only after the space, deletes the word and tries again.
+                while (true) {
+                    var got = ""
+                    for (c in w) {
+                        val at = aim(c, r)
+                        val k = type(zones, got, at) ?: continue
+                        word.typed(k, at.first, at.second, boxes)
+                        got += k
+                    }
+                    word.finished(got) { it in known }
+                    word.space(0f)
+                    if (got == w) break
+                    word.back("$got ")
+                }
+                zones.add("P", word.settle())
+                return@repeat
+            }
             for ((i, c) in w.withIndex()) {
                 // Wrong letters are deleted and tried again, until the right one.
                 while (true) {
@@ -246,16 +396,16 @@ class TapZonesTest {
                     val got = type(zones, w.take(i), at) ?: continue
                     word.typed(got, at.first, at.second, boxes)
                     if (got == c) break
-                    word.deleted()
+                    word.deleted(got)
                 }
             }
-            zones.add("P", word.finished(w) { it in known })
+            zones.add("P", word.done(w) { it in known })
         }
         val (after, _) = misses(zones)
 
         val biasedBefore = bias.keys.sumOf { before[it] ?: 0 }
         val biasedAfter = bias.keys.sumOf { after[it] ?: 0 }
-        println("biased keys: $biasedBefore -> $biasedAfter of ${bias.keys.sumOf { taps[it] ?: 0 }}; others: " +
+        println("biased keys, late=$late: $biasedBefore -> $biasedAfter of ${bias.keys.sumOf { taps[it] ?: 0 }}; others: " +
             "${before.filterKeys { it !in bias }.values.sum()} -> ${after.filterKeys { it !in bias }.values.sum()}")
         assertTrue("$biasedBefore -> $biasedAfter", biasedAfter < biasedBefore * 0.6)
         for (c in taps.keys - bias.keys) {

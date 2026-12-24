@@ -195,6 +195,8 @@ two texts with the same letters, tapped alike, leave the same file byte for
 byte; a test checks that. Taps wait in memory until the word ends and is one the
 dictionary or the taught words have, so a password typed in an ordinary field
 leaves nothing unless it is itself such a word, and then only its letter counts.
+The last word waits until the next one starts, in case the user goes back to
+correct it; then the two are compared, letter by letter, and both are dropped.
 The file is written at least 50 taps at a time, because two copies a word apart
 would give that word's letters.
 
@@ -204,8 +206,8 @@ shows a bar no skin can hide, ends after 7 days, and can be read in full and
 deleted.
 
 **Evidence so far:** a simulated typist with five biased keys, 6 000 dictionary
-words: misreads on those keys go from 2 492 to 361 of 16 952 taps; on the
-others, from 49 to 111, under 2 % of any key's taps. No real hand yet.
+words: misreads on those keys go from 2 492 to 355 of 16 952 taps; on the
+others, from 49 to 112, under 2 % of any key's taps. No real hand yet.
 
 **When to reopen.** If it does not help the maintainer's own typing after a
 week, take it out: it costs a weaker promise.
@@ -221,16 +223,18 @@ each key; they show the code does what it should, not how much a person gains.
 | Decision | Evidence |
 |---|---|
 | **The middle of a key is always that key** (borders move by a quarter of a key at most) | Published: resizing targets by a language model with a protected centre cut keystroke errors by 6 to 17 % against fixed keys on four test sets; without it, errors were 10 % *worse* on two of them. Nine participants, a model that uses context [1]. It backs the rule, not our numbers. The quarter of a key is our assumption, not verified |
-| **Within 0.15 of a key from its centre, nothing is read into a tap** | The rule, as above [1]. Our test: `theCentreOfAKeyIsAlwaysThatKey` failed before it, with extreme learned offsets (a tap near the centre of w typed q). The 0.15 is our assumption, not verified; the simulated typist loses almost nothing to it (355 → 361 misses) |
+| **Within 0.15 of a key from its centre, nothing is read into a tap** | The rule, as above [1]. Our test: `theCentreOfAKeyIsAlwaysThatKey` failed before it, with extreme learned offsets (a tap near the centre of w typed q). The 0.15 is our assumption, not verified; adding it cost the simulated typist almost nothing (355 → 361 misses) |
 | **In a private field the drawn key is what gets typed** | The maintainer's worry: a letter changed behind the dots is one nobody can see. Passwords, visible and web ones, numeric PINs, and fields that ask for no learning. Our tests: `PrivateFieldTest`, and taps on an emulator |
 | **"Show password" stays private while the field has text** | Our test: `PrivateFieldTest`. Android only says it is the same field, restarted, with the cursor past the start. That apps report it so is our assumption, not verified. A password typed into an ordinary field cannot be told apart |
 | **A 10 dp gap under the paste strip, whose taps are the key's below** | The maintainer's choice, over an "undo paste" button and a zone that grows while typing. Reproduced on an emulator: a tap 17 px over the top row pasted a clip, and with the gap it types the letter. If taps scatter around the key's centre as in our simulations, those that reach the strip go from 0.6 to 0.03 % (steady hand) and from 3.2 to 0.6 % (loose). The 10 dp is our assumption, not verified; [3] saw touches land low, not high, so the maintainer's hand may differ |
 | **The drawn keys never move** | Published: of two self-adjusting keyboards, the one that kept a stable rectangular layout was significantly faster than no adaptation [2]. We read the abstract only, and it is about ten fingers on a large touchscreen, not a phone |
 | **Taps land off centre, and correcting it helps** | Published: in a game with 72 945 installations, people touched 1.4 to 2.2 mm below the keys' centre on the phones reported; a correction fitted to the data gave a 7.7 % lower error rate [3] |
 | **The eye's angle shows up as an offset, no camera needed** | Published: people aim with what they see of the finger's top while the screen senses its underside, a parallax error [4]. That a per-key average is enough to correct it on a phone is our assumption, not verified on a person |
-| **An offset per user, learned from their taps** | Published: Gboard did it with 7 groups of keys and at most the last 800 taps, for "small-but-significant" gains; in Spanish (Spain), +0.63 % speed and 0.75 % fewer modified words [5]. Part of that comes from another setting tuned at the same time. Our simulated typist: 2 492 misses → 361 on five biased keys, 49 → 111 on the rest. Expect the small number, not ours |
+| **An offset per user, learned from their taps** | Published: Gboard did it with 7 groups of keys and at most the last 800 taps, for "small-but-significant" gains; in Spanish (Spain), +0.63 % speed and 0.75 % fewer modified words [5]. Part of that comes from another setting tuned at the same time. Our simulated typist: 2 492 misses → 355 on five biased keys, 49 → 112 on the rest. Expect the small number, not ours |
 | **One offset per key, not per group** | Our assumption, not verified. Gboard groups keys so that few taps do not overfit; we wait for 30 taps on a key and trust them gradually instead |
 | **7 days, 30 taps, a miss counts three times** | Our assumption, not verified |
+| **Learn from the whole corrected word, keep neither word** | The maintainer's idea; keeping the pairs of words, as first put, was turned down because a password can be among them. Our simulation: a typist who only corrects finished words goes from 2 492 misses to 339, and to 409 if the words are not compared; one who corrects at once, to 355 and 422. `aCorrectionLeavesNoWordBehind` and `aCorrectedPasswordTeachesNothing` check what stays |
+| **A correction is at most two letters, all on neighbouring keys, into a known word** | Our assumption, not verified: it is there to tell a slip from a change of mind. It cannot tell them apart when the new word is one neighbouring key away |
 | **The commoner letter wins the strip between two keys** | No source for frequency without context. Our simulation, below |
 | **A space guessed inside "blockchain" is taken back** | Our tests: `TapGuessTest`, and the word typed on an emulator with a low c, before and after deleting the guess |
 | **No typed letters in the log** | Our test: `LogPrivacyTest` failed on `0.1.56`'s two logged letters and passes without them; while typing on an emulator, the log held only counts and timings |
