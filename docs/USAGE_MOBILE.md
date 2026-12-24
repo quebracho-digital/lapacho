@@ -378,7 +378,8 @@ if you touch anywhere else, or by itself after 5 seconds.
 **KEY PRESS** in the app says whether keys vibrate (on at first) and sound (off
 at first), whatever the phone's touch sounds setting is. Vibration also needs
 the phone's own touch vibration on: Android drops it otherwise, and the app says
-so. With the phone in silent or vibrate mode they never sound. Every key sounds
+so. With the phone in silent or vibrate mode they never sound. Do Not Disturb
+and a system volume of 0 mute them too, and the app says so. Every key sounds
 the same, so the sound gives nothing away.
 
 ## Skins

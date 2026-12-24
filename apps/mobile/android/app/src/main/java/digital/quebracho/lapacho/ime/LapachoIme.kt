@@ -68,6 +68,7 @@ import digital.quebracho.lapacho.HISTORY_MAX
 import digital.quebracho.lapacho.FeedbackPrefs
 import digital.quebracho.lapacho.History
 import digital.quebracho.lapacho.KeyFeedback
+import digital.quebracho.lapacho.PhoneOutput
 import digital.quebracho.lapacho.TapLearning
 import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.Sensitivity
@@ -219,7 +220,7 @@ class LapachoIme : InputMethodService() {
         // both processes under this app's UID) — no IPC needed to read it.
         repo = History(applicationContext)
         tapStore = TapStore(filesDir)
-        feedback = KeyFeedback(this)
+        feedback = KeyFeedback(PhoneOutput(this))
     }
 
     /**

@@ -129,6 +129,7 @@
     <string name="feedback_vibrate">Vibrar</string>
     <string name="feedback_vibrate_off">Vibrar (no anda ahora: prendé la vibración táctil en los ajustes del teléfono)</string>
     <string name="feedback_sound">Sonido (no en silencio ni en vibración)</string>
+    <string name="feedback_sound_off">Sonido (no suena ahora: el teléfono está en silencio, vibración o No molestar, o el volumen del sistema está en 0)</string>
     <string name="taps_header">Aprender mis toques\n\n%1$s\nToques contados: %2$d</string>
     <string name="taps_off">Apagado. Las teclas ya aprendidas conservan su zona.</string>
     <string name="taps_on">Encendido hasta el %1$s.</string>

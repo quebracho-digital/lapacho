@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ResolveInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
@@ -43,6 +44,8 @@ import digital.quebracho.lapacho.InstalledDict
 import digital.quebracho.lapacho.MAX_LANGUAGES
 import digital.quebracho.lapacho.PickedDict
 import digital.quebracho.lapacho.FeedbackPrefs
+import digital.quebracho.lapacho.KeyFeedback
+import digital.quebracho.lapacho.PhoneOutput
 import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.UserError
 import digital.quebracho.lapacho.installDictionary
@@ -752,12 +755,21 @@ class MainActivity : AppCompatActivity() {
         // Android drops every app's key vibrations then; say so, or the box looks broken.
         val phoneSaysNo = Settings.System.getInt(contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0
         val vibrate = if (phoneSaysNo) R.string.feedback_vibrate_off else R.string.feedback_vibrate
+        val audio = getSystemService(AudioManager::class.java)
+        val system = AudioManager.STREAM_SYSTEM
+        val silenced = FeedbackPrefs.silenced(audio.ringerMode, audio.getStreamVolume(system), audio.isStreamMute(system))
+        val sound = if (silenced) R.string.feedback_sound_off else R.string.feedback_sound
+        // Ticking a box shows what it does, there and then.
+        val feedback = KeyFeedback(PhoneOutput(this))
         AlertDialog.Builder(this)
             .setTitle(R.string.feedback)
             .setMultiChoiceItems(
-                arrayOf(getString(vibrate), getString(R.string.feedback_sound)),
+                arrayOf(getString(vibrate), getString(sound)),
                 booleanArrayOf(now.vibrate, now.sound),
-            ) { _, i, on -> repo.setPreference(keys[i], on.toString()) }
+            ) { _, i, on ->
+                repo.setPreference(keys[i], on.toString())
+                feedback.sample(FeedbackPrefs(vibrate = on && i == 0, sound = on && i == 1))
+            }
             .setPositiveButton(R.string.close, null)
             .show()
     }

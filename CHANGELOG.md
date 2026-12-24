@@ -4,6 +4,17 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — vibration no longer slows typing (`0.1.58`)
+
+In `0.1.57` each key waited for the phone's vibrator to answer before typing its
+letter, which made the keyboard too slow to use on a real phone. Vibration and
+sound now run on their own, and a key pressed while the last buzz is still being
+asked for goes without one.
+
+**KEY PRESS** says when the phone is muting the key sound, which Do Not Disturb and
+a system volume of 0 do even if the ringer looks normal, and ticking a box plays what
+it turns on.
+
 ### Keyboard — more room between the keys (`0.1.57`)
 
 Keys are now drawn 8 dp apart instead of 4, and ↔ in the `⋯` row steps
