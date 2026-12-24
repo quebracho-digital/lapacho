@@ -31,6 +31,13 @@ a short click that comes with the app, the same for every key. **KEY PRESS** say
 when the phone is muting it, which Do Not Disturb and a system volume of 0 do even
 if the ringer looks normal, and ticking a box plays what it turns on.
 
+### Keyboard — *Learn my taps* helps sooner (`0.1.58`)
+
+Each key used to wait for 30 taps of its own, so the ones you seldom use stayed
+where they are drawn. Now, after about 100 taps in all, a key with few taps follows
+what your other keys have in common, such as tapping high, and its own taps take
+over as they come. It uses the numbers already stored; nothing new is kept.
+
 ### Keyboard — hold ↵ for the other things it could do (`0.1.58`)
 
 It opens a row with what the key can do in that field: a line break, the field's own

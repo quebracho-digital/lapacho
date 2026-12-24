@@ -282,8 +282,9 @@ off until you turn it on, and asks first, on a screen that says what is kept.
 
 While it is on, a red bar sits over the keyboard (tap it to get to these
 settings) and the keyboard measures how far from each key's centre your finger
-lands. After 30 taps on a key it starts moving the invisible border with the
-keys around it, by a quarter of a key at most. The keys you see never move.
+lands. After about 100 taps in all it starts moving the invisible borders, by a
+quarter of a key at most. A key you seldom use follows what your other keys have
+in common, such as tapping high, until it has enough taps of its own. The keys you see never move.
 
 Correcting is what teaches it most, however you do it: deleting the letter,
 going back over the word, or taking the word the strip offers. It compares the
