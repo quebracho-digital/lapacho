@@ -133,6 +133,9 @@ class LapachoIme : InputMethodService() {
     private val phraseBooks = HashMap<Int, PhraseBook>()
     // The letter frequencies of a layout's languages; holds null for a layout without any.
     private val letterPriors = HashMap<Int, LetterPrior?>()
+    // What ↵ does in the field on screen, null for a line break; see [enterAction].
+    private var enterAction: Int? = null
+    private lateinit var enterKey: TextView
     // Whether the field on screen holds prose; see [LetterPrior.fits].
     private var prose = false
     private var lexicon: List<String> = emptyList()
@@ -293,6 +296,8 @@ class LapachoIme : InputMethodService() {
         // last items the companion saved.
         privateField = info != null && (isPrivateField(info.inputType, info.imeOptions) ||
             staysPrivate(privateField, restarting, info.initialSelEnd))
+        enterAction = info?.let { enterAction(it.inputType, it.imeOptions) }
+        showEnter()
         prose = info != null && LetterPrior.fits(info.inputType)
         loadTaps()
         // A dictionary imported or removed in the companion since the last
@@ -797,7 +802,7 @@ class LapachoIme : InputMethodService() {
         refreshStrip()
     }
 
-    /** Enter: a new line, or while searching, paste the first match. */
+    /** Enter: what the field asks for (search, send…), else a new line; while searching our own clips, paste the first match. */
     private fun enter() {
         if (emojiSearch) {
             if (query.isNotBlank()) searchEmoji(emoji, query, 1).firstOrNull()?.let { commitText(it.glyph) }
@@ -809,7 +814,8 @@ class LapachoIme : InputMethodService() {
             autoSpace = false
             settleGuess(finished = true)
             learnWord('\n')
-            commitText("\n")
+            val action = enterAction
+            if (action == null) commitText("\n") else currentInputConnection?.performEditorAction(action)
             refreshStrip()
             return
         }
@@ -1597,8 +1603,14 @@ class LapachoIme : InputMethodService() {
             )
             addView(keyButton(strings.getString(R.string.key_space), 4.7f) { output(" "); if (learning()) tapWord.space(tapAt.second - 0.5f) })
             addView(keyButton(".", 1f, PUNCT_ALTERNATES) { type(".") })
-            addView(keyButton("↵", 1.2f) { enter() })
+            enterKey = keyButton("↵", 1.2f) { enter() }
+            addView(enterKey)
+            showEnter()
         }
+
+    private fun showEnter() {
+        enterKey.text = enterLabel(enterAction)
+    }
 
     companion object {
         const val VOICE_ACTION = "digital.quebracho.lapacho.action.DICTATE"
@@ -1675,6 +1687,34 @@ class LapachoIme : InputMethodService() {
                 InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
                 else -> false
             }
+        }
+
+        /**
+         * What ↵ does in a field, or null for a line break: only when the
+         * field names an action, does not ask ↵ to leave it alone, and is one
+         * line. A long text keeps its line breaks whatever else it asks.
+         */
+        fun enterAction(inputType: Int, imeOptions: Int): Int? {
+            if (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return null
+            val multiLine = InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE
+            if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT && inputType and multiLine != 0) return null
+            val action = imeOptions and EditorInfo.IME_MASK_ACTION
+            return action.takeIf {
+                it in setOf(
+                    EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEND,
+                    EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_DONE,
+                )
+            }
+        }
+
+        /** Plain glyphs: an emoji would ignore the skin's text colour. */
+        fun enterLabel(action: Int?): String = when (action) {
+            EditorInfo.IME_ACTION_SEARCH -> "⌕"
+            EditorInfo.IME_ACTION_GO -> "→"
+            EditorInfo.IME_ACTION_SEND -> "➤"
+            EditorInfo.IME_ACTION_NEXT -> "⇥"
+            EditorInfo.IME_ACTION_DONE -> "✓"
+            else -> "↵"
         }
 
         /**

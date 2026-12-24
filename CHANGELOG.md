@@ -4,6 +4,12 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — ↵ does what the field asks (`0.1.57`)
+
+In a search box ↵ searches; elsewhere it goes, sends, moves to the next field
+or finishes, and the key shows which (⌕ → ➤ ⇥ ✓). Before, it only ever typed a
+line break. A field of several lines keeps its line breaks.
+
 ### Keyboard — fixes from the audit of `0.1.57`
 
 - *Learn my taps* cut a password typed in an ordinary field at its digits and
