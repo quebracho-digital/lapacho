@@ -193,8 +193,12 @@ a key that visibly shifts undoes what the fingers know.
 pair of keys confused, a count and four sums. Addition does not keep order, so
 two texts with the same letters, tapped alike, leave the same file byte for
 byte; a test checks that. Taps wait in memory until the word ends and is one the
-dictionary or the taught words have, so a password typed in an ordinary field
-leaves nothing unless it is itself such a word, and then only its letter counts.
+dictionary or the taught words have, with three letters or more and standing on
+its own, with a space after it. An audit found why that last part matters: digits
+and symbols cut a password into pieces, and the pieces of about half of random
+ones were short words. Now such a password typed in an ordinary field leaves
+nothing. One made of plain words with spaces between them cannot be told from a
+sentence, and leaves its letter counts.
 The last word waits until the next one starts, in case the user goes back to
 correct it; then the two are compared, letter by letter, and both are dropped.
 The file is written at least 50 taps at a time, because two copies a word apart
@@ -206,7 +210,7 @@ shows a bar no skin can hide, ends after 7 days, and can be read in full and
 deleted.
 
 **Evidence so far:** a simulated typist with five biased keys, 6 000 dictionary
-words: misreads on those keys go from 2 492 to 355 of 16 952 taps; on the
+words: misreads on those keys go from 2 492 to 356 of 16 952 taps; on the
 others, from 49 to 112, under 2 % of any key's taps. No real hand yet.
 
 **When to reopen.** If it does not help the maintainer's own typing after a
@@ -230,10 +234,11 @@ each key; they show the code does what it should, not how much a person gains.
 | **The drawn keys never move** | Published: of two self-adjusting keyboards, the one that kept a stable rectangular layout was significantly faster than no adaptation [2]. We read the abstract only, and it is about ten fingers on a large touchscreen, not a phone |
 | **Taps land off centre, and correcting it helps** | Published: in a game with 72 945 installations, people touched 1.4 to 2.2 mm below the keys' centre on the phones reported; a correction fitted to the data gave a 7.7 % lower error rate [3] |
 | **The eye's angle shows up as an offset, no camera needed** | Published: people aim with what they see of the finger's top while the screen senses its underside, a parallax error [4]. That a per-key average is enough to correct it on a phone is our assumption, not verified on a person |
-| **An offset per user, learned from their taps** | Published: Gboard did it with 7 groups of keys and at most the last 800 taps, for "small-but-significant" gains; in Spanish (Spain), +0.63 % speed and 0.75 % fewer modified words [5]. Part of that comes from another setting tuned at the same time. Our simulated typist: 2 492 misses → 355 on five biased keys, 49 → 112 on the rest. Expect the small number, not ours |
+| **An offset per user, learned from their taps** | Published: Gboard did it with 7 groups of keys and at most the last 800 taps, for "small-but-significant" gains; in Spanish (Spain), +0.63 % speed and 0.75 % fewer modified words [5]. Part of that comes from another setting tuned at the same time. Our simulated typist: 2 492 misses → 356 on five biased keys, 49 → 112 on the rest. Expect the small number, not ours |
 | **One offset per key, not per group** | Our assumption, not verified. Gboard groups keys so that few taps do not overfit; we wait for 30 taps on a key and trust them gradually instead |
 | **7 days, 30 taps, a miss counts three times** | Our assumption, not verified |
-| **Learn from the whole corrected word, keep neither word** | The maintainer's idea; keeping the pairs of words, as first put, was turned down because a password can be among them. Our simulation: a typist who only corrects finished words goes from 2 492 misses to 339, and to 409 if the words are not compared; one who corrects at once, to 355 and 422. `aCorrectionLeavesNoWordBehind` and `aCorrectedPasswordTeachesNothing` check what stays |
+| **Learn from the whole corrected word, keep neither word** | The maintainer's idea; keeping the pairs of words, as first put, was turned down because a password can be among them. Our simulation: a typist who only corrects finished words goes from 2 492 misses to 344, and to 409 if the words are not compared; one who corrects at once, to 356 and 422. `aCorrectionLeavesNoWordBehind` and `aCorrectedPasswordTeachesNothing` check what stays |
+| **A wrong letter hit within 0.15 of its key's centre is not a slip** | The audit's simulation: with v for b counted as slips, 10 misspelt words in 70 moved that border by 11 % of a key for a typist who never missed. Our test: `aWrongLetterHitInItsCentreIsNotAMiss` |
 | **A correction is at most two letters, all on neighbouring keys, into a known word** | Our assumption, not verified: it is there to tell a slip from a change of mind. It cannot tell them apart when the new word is one neighbouring key away |
 | **The commoner letter wins the strip between two keys** | No source for frequency without context. Our simulation, below |
 | **A space guessed inside "blockchain" is taken back** | Our tests: `TapGuessTest`, and the word typed on an emulator with a low c, before and after deleting the guess |

@@ -32,7 +32,7 @@ class TapZonesTest {
     }
 
     // What a finished word teaches, once the next one starts.
-    private fun TapWord.done(w: String, knows: (String) -> Boolean): List<Tap> { finished(w, knows); return settle() }
+    private fun TapWord.done(w: String, knows: (String) -> Boolean): List<Tap> { finished(w, ' ', knows); return settle() }
 
     /** Backspace after [text]: nothing given, the letter just typed. */
     private fun TapWord.back(text: String = "") { if (text.isEmpty()) deleted(lastTyped) else for (c in text.reversed()) deleted(c) }
@@ -76,8 +76,8 @@ class TapZonesTest {
         val word = TapWord()
         for (c in "hol") word.typed(c, 0f, 0f)
         word.startWord()
-        for (c in "va") word.typed(c, 0f, 0f)
-        assertEquals("va", word.done("va", { true }).joinToString("") { it.key.toString() })
+        for (c in "vaca") word.typed(c, 0f, 0f)
+        assertEquals("vaca", word.done("vaca", { true }).joinToString("") { it.key.toString() })
     }
 
     @Test fun finishingForgetsTheWord() {
@@ -123,7 +123,8 @@ class TapZonesTest {
     // --- Whole corrected words ---
 
     private val spanish = setOf("como", "hola", "canción", "cono", "casa", "gato", "no", "mi")
-    private fun TapWord.write(w: String) { for (c in w) typed(c, 0f, 0f) }
+    // Off centre: a tap in the middle of a key is no slip.
+    private fun TapWord.write(w: String) { for (c in w) typed(c, 0.3f, 0f) }
     private fun List<Tap>.pairs() = filter { it.insteadOf != null }.map { "${it.insteadOf}>${it.key}" }
 
     /** "cpmo ", noticed after the space: back to the p and on again. */
@@ -132,7 +133,7 @@ class TapZonesTest {
         word.typed('c', 0f, 0f)
         word.typed('p', -0.4f, 0f)
         word.write("mo")
-        word.finished("cpmo", spanish::contains)
+        word.finished("cpmo", ' ', spanish::contains)
         word.space(0f)
         word.back("pmo ")
         word.write("omo")
@@ -145,7 +146,7 @@ class TapZonesTest {
     @Test fun aWordDeletedWholeAndTypedAgainTeachesToo() {
         val word = TapWord()
         word.write("cpmi")
-        word.finished("cpmi", spanish::contains)
+        word.finished("cpmi", ' ', spanish::contains)
         word.space(0f)
         word.back("cpmi ")
         assertTrue(word.startWord().isEmpty())
@@ -166,7 +167,7 @@ class TapZonesTest {
     @Test fun aKnownWordThatGetsCorrectedCountsOnce() {
         val word = TapWord()
         word.write("cono")
-        word.finished("cono", spanish::contains)
+        word.finished("cono", ' ', spanish::contains)
         word.space(0f)
         word.back("no ")
         word.write("mo")
@@ -204,10 +205,50 @@ class TapZonesTest {
         word.write("wx")
         assertTrue(word.done("hunterwx", spanish::contains).isEmpty())
         word.write("xkpq")
-        word.finished("xkpq", spanish::contains)
+        word.finished("xkpq", ' ', spanish::contains)
         word.back("q ")
         word.write("w")
         assertTrue(word.done("xkpw", spanish::contains).isEmpty())
+    }
+
+    /** v for b, hit in the middle: spelling, which says nothing about where the border is. */
+    @Test fun aWrongLetterHitInItsCentreIsNotAMiss() {
+        val word = TapWord()
+        for (c in "cpmo") word.typed(c, 0.1f, -0.1f)
+        word.back("pmo")
+        word.write("omo")
+        assertEquals(emptyList<String>(), word.done("como", spanish::contains).pairs())
+    }
+
+    /** Types [text] as the keyboard sees it, with every letter sequence a known word: what would be learned. */
+    private fun learnedFrom(text: String): Int {
+        val word = TapWord()
+        var taps = 0
+        for ((i, ch) in text.withIndex()) {
+            val c = ch.lowercaseChar()
+            if (c.isLetter()) {
+                if (i == 0 || !text[i - 1].isLetter()) taps += word.startWord().size
+                word.typed(c, 0.3f, 0f)
+            } else word.finished(text.take(i), ch) { true }
+        }
+        return taps + word.settle().size
+    }
+
+    /** In an ordinary field, even if every piece of it is in the dictionary. */
+    @Test fun aPasswordTypedInAnOrdinaryFieldTeachesNothing() {
+        val r = Random(3)
+        val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+-_/=@!?.,:"
+        repeat(2000) {
+            // All letters would be one word here, where every word is known; in a real dictionary it is none.
+            val p = String(CharArray(12 + r.nextInt(5)) { chars[r.nextInt(chars.length)] }) + r.nextInt(10)
+            assertEquals(p, 0, learnedFrom(p))
+            assertEquals(p, 0, learnedFrom("$p\n"))
+        }
+        for (p in listOf("perro2024! ", "perro.gato ", "Perro-Gato ", "2perro ", "perro!!9 ", "clave#", "como!", "de ")) {
+            assertEquals(p, 0, learnedFrom(p))
+        }
+        assertEquals(4, learnedFrom("como "))
+        assertEquals(8, learnedFrom("¿como, casa?\n"))
     }
 
     /** The cursor went somewhere else: what is deleted there is not what was typed. */
@@ -218,7 +259,7 @@ class TapZonesTest {
         word.write("omo")
         assertTrue(word.done("como", spanish::contains).isEmpty())
         word.write("como")
-        word.finished("como", spanish::contains)
+        word.finished("como", ' ', spanish::contains)
         word.space(0f)
         word.back("a ")
         assertTrue(word.settle().isEmpty())
@@ -228,7 +269,7 @@ class TapZonesTest {
     @Test fun aCorrectionLeavesNoWordBehind() {
         val word = TapWord()
         word.write("cpmo")
-        word.finished("cpmo", spanish::contains)
+        word.finished("cpmo", ' ', spanish::contains)
         word.space(0f)
         word.back("cpmo ")
         word.write("como")
@@ -254,7 +295,7 @@ class TapZonesTest {
 
     @Test fun aSteadyOffsetMovesTheBorder() {
         val zones = TapZones()
-        repeat(200) { learn("o", zones, dx = 0.35f, dy = 0f) }
+        repeat(200) { learn("ooo", zones, dx = 0.35f, dy = 0f) }
         assertEquals('o', zones.readAt('p', -0.45f, 0f)) // just past the drawn border
         assertEquals('p', zones.readAt('p', -0.2f, 0f)) // well inside p
         assertEquals('q', zones.readAt('q', 0.45f, 0f)) // nowhere near o
@@ -265,20 +306,20 @@ class TapZonesTest {
 
     @Test fun theBorderMovesUpAndDownToo() {
         val zones = TapZones()
-        repeat(200) { learn("e", zones, dx = 0f, dy = 0.4f) } // meant for e, landing low
+        repeat(200) { learn("eee", zones, dx = 0f, dy = 0.4f) } // meant for e, landing low
         assertEquals('e', zones.readAt('d', 0f, -0.45f))
         assertEquals('d', zones.readAt('d', 0f, 0f))
     }
 
     @Test fun theShiftIsCapped() {
         val zones = TapZones()
-        repeat(500) { learn("op", zones, dx = 0.9f, dy = 0f) }
+        repeat(500) { learn("opo", zones, dx = 0.9f, dy = 0f) }
         assertEquals('p', zones.readAt('p', 0f - 0.5f + TapZones.CAP + 0.02f, 0f))
     }
 
     @Test fun aMovedBorderNeverTurnsALetterThatFitsIntoOneThatDoesNot() {
         val zones = TapZones()
-        repeat(200) { learn("o", zones, dx = 0.35f, dy = 0f) }
+        repeat(200) { learn("ooo", zones, dx = 0.35f, dy = 0f) }
         assertEquals('p', zones.readAt('p', -0.45f, 0f, word = "tiem", fits = { it == "tiemp" }))
     }
 
@@ -381,7 +422,7 @@ class TapZonesTest {
                         word.typed(k, at.first, at.second, boxes)
                         got += k
                     }
-                    word.finished(got) { it in known }
+                    word.finished(got, ' ') { it in known }
                     word.space(0f)
                     if (got == w) break
                     word.back("$got ")

@@ -293,8 +293,10 @@ next word.
   how many taps, their average offset and their spread. The counts show how
   often you type each letter.
 - **Never kept:** text, words, the order of the keys, or the time. Only words
-  the keyboard already knows are counted, once finished; password and private
-  fields, never (the bar turns grey there).
+  the keyboard already knows are counted, of three letters or more, once
+  finished; password and private fields, never (the bar turns grey there). A
+  password typed in an ordinary field leaves nothing either, unless it is made of
+  plain words with spaces: then their letters are counted.
 - **It ends by itself after 7 days.** What it learned stays in use.
 
 In the same place: **See what it learned** shows every number, and can share

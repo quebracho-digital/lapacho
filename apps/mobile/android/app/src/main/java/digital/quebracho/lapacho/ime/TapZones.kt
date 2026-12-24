@@ -1,6 +1,7 @@
 package digital.quebracho.lapacho.ime
 
 import digital.quebracho.lapacho.ime.LapachoIme.Companion.meantKey
+import digital.quebracho.lapacho.currentWord
 import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -222,6 +223,8 @@ class TapWord {
         /** The same touch, as a tap meant for [key]; null if there is no such key. */
         fun on(key: Char, insteadOf: Char? = null): Tap? =
             boxes.firstOrNull { it.key == key }?.let { Tap(key, it.dx(x), it.dy(y), insteadOf) }
+
+        fun centred(): Boolean = on(key)!!.let { abs(it.dx) <= TapZones.CENTRE && abs(it.dy) <= TapZones.CENTRE }
     }
 
     /** [lead] is the space before the word. */
@@ -238,6 +241,8 @@ class TapWord {
     private var ended: Word? = null
     private var after = 0
     private var pending: List<Tap> = emptyList()
+    // Whether a space came after it: until then "perro" may be the start of a password.
+    private var spaced = false
 
     fun typed(key: Char, x: Float, y: Float, boxes: List<KeyBox>) {
         if (boxes.none { it.key == key }) return clear()
@@ -262,9 +267,10 @@ class TapWord {
     }
 
     /** What the last finished word teaches, handed over once. */
-    fun settle(): List<Tap> = pending.also {
+    fun settle(): List<Tap> = (if (spaced) pending else emptyList()).also {
         pending = emptyList()
         ended = null
+        spaced = false
     }
 
     /**
@@ -284,6 +290,7 @@ class TapWord {
             }
             last == null && !char.isLetter() && after > 0 && ended != null -> {
                 word.lead = null
+                spaced = false
                 if (--after == 0) {
                     word = ended!!
                     ended = null
@@ -294,31 +301,51 @@ class TapWord {
         }
     }
 
-    /** A character that is no letter was typed after [text]. */
-    fun finished(text: String, knows: (String) -> Boolean) {
+    /** [next], no letter, is about to be typed after [before]. */
+    fun finished(before: String, next: Char, knows: (String) -> Boolean) {
         val done = word
         deleting = false
         if (done.raw.isEmpty()) {
             word = Word()
             if (ended != null) after++
+            follow(next)
             return
         }
         val typed = done.text()
-        if (typed != text.lowercase()) return clear()
-        end(done, if (knows(typed)) listOfNotNull(done.lead) + done.raw.mapNotNull { it.on(it.key) } + corrections(done.drafts, typed) else emptyList())
+        if (typed != currentWord(before).lowercase()) return clear()
+        end(done, if (isProse(before) && knows(typed)) listOfNotNull(done.lead) + done.raw.mapNotNull { it.on(it.key) } + corrections(done.drafts, typed) else emptyList())
+        follow(next)
     }
 
-    /** The strip put [by] and a space in the place of [text]: the letters of [by] were not tapped, but the wrong ones were. */
-    fun replaced(text: String, by: String, knows: (String) -> Boolean) {
+    private fun follow(next: Char) {
+        if (next.isWhitespace()) spaced = true
+        else if (next !in CLOSING) pending = emptyList()
+    }
+
+    /**
+     * Whether the word at the end of [before] stands on its own, as in a
+     * sentence. Digits and symbols cut a password into pieces, and many short
+     * pieces are words: "xK9#mP" must not count as "mp".
+     */
+    private fun isProse(before: String): Boolean {
+        val word = currentWord(before)
+        val previous = before.dropLast(word.length).lastOrNull()
+        return word.length >= MIN_LETTERS && (previous == null || previous.isWhitespace() || previous in OPENING)
+    }
+
+    /** The strip puts [by] and a space in the place of the word that ends [before]: the letters of [by] were not tapped, but the wrong ones were. */
+    fun replaced(before: String, by: String, knows: (String) -> Boolean) {
         val done = word
-        if (done.raw.isEmpty() || done.text() != text.lowercase() || !knows(by.lowercase())) return clear()
+        if (done.raw.isEmpty() || done.text() != currentWord(before).lowercase() || !isProse(before) || !knows(by.lowercase())) return clear()
         end(Word(), corrections(done.drafts + listOf(done.raw.toList()), by.lowercase()))
+        spaced = true
     }
 
     private fun end(done: Word, teaches: List<Tap>) {
         ended = done
         after = 1
         pending = teaches
+        spaced = false
         word = Word()
         deleting = false
     }
@@ -328,6 +355,7 @@ class TapWord {
         ended = null
         pending = emptyList()
         after = 0
+        spaced = false
         deleting = false
     }
 
@@ -336,6 +364,8 @@ class TapWord {
      * typed. A draft counts only if it is the same word badly tapped: at most
      * [MAX_EDITS] letters apart, fewer in a short word, and every changed
      * letter a neighbour of the right one. Anything else is a change of mind.
+     * And a tap in the middle of its key hit what it was aimed at: v for b
+     * there is spelling, not a slip.
      */
     private fun corrections(drafts: List<List<Raw>>, final: String): List<Tap> {
         val misses = LinkedHashMap<Raw, Tap>() // a slip that is in two drafts is still one tap
@@ -346,7 +376,7 @@ class TapWord {
             val changes = changed(draft, keys) ?: continue
             fun box(key: Char) = boxes.firstOrNull { it.key == key }
             if (changes.any { (raw, key) -> box(key)?.nextTo(box(raw.key)!!) != true }) continue
-            for ((raw, key) in changes) misses[raw] = raw.on(key, insteadOf = raw.key)!!
+            for ((raw, key) in changes) if (!raw.centred()) misses[raw] = raw.on(key, insteadOf = raw.key)!!
         }
         return misses.values.toList()
     }
@@ -388,5 +418,9 @@ class TapWord {
 
     private companion object {
         const val MAX_EDITS = 2
+        /** The dictionaries have hundreds of two-letter words, and any password some of them. */
+        const val MIN_LETTERS = 3
+        const val OPENING = "¿¡(\"'«“"
+        const val CLOSING = ",.;:?!)\"'»”…"
     }
 }

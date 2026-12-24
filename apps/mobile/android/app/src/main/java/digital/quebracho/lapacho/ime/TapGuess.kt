@@ -26,6 +26,18 @@ class TapGuess(private val word: String, private val landed: Char, private val t
         refused && key == landed && word.equals(this.word, ignoreCase = true)
 
     /**
+     * Whether this guess is settled once a character that is no letter is typed
+     * after [before]: it was deleted, or the word after it is over. Kept any
+     * longer, it could take back a space the user typed later.
+     */
+    fun isOver(before: String): Boolean {
+        val since = currentWord(before)
+        val beforeSince = before.dropLast(since.length)
+        return refused || typed != " " || since.isEmpty() || beforeSince.endsWith(" ") &&
+            currentWord(beforeSince.dropLast(1)).equals(word, ignoreCase = true)
+    }
+
+    /**
      * What to put in place of the guessed space and the letters typed since,
      * if those only make sense with the letter the finger was on: "block hain"
      * gives "chain". Null while the space can still be right. [finished] says
@@ -33,7 +45,8 @@ class TapGuess(private val word: String, private val landed: Char, private val t
      */
     fun joined(before: String, finished: Boolean, isPrefix: (String) -> Boolean, knows: (String) -> Boolean): String? {
         val since = currentWord(before)
-        if (typed != " " || since.isEmpty() || !before.endsWith(" $since")) return null
+        // Deleted once: a space here now is the user's own.
+        if (refused || typed != " " || since.isEmpty() || !before.endsWith(" $since")) return null
         if (!currentWord(before.dropLast(since.length + 1)).equals(word, ignoreCase = true)) return null
         val alone = since.lowercase()
         val whole = (literal + since).lowercase()

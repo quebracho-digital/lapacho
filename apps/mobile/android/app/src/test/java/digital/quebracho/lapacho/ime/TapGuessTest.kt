@@ -60,4 +60,19 @@ class TapGuessTest {
         space.onDelete("the block h")
         assertFalse(space.refuses("block", 'c'))
     }
+
+    /** The guess was deleted and the user pressed the space bar: that space is theirs. */
+    @Test fun aSpaceTypedAfterDeletingTheGuessStays() {
+        space.onDelete("the block ")
+        assertNull(joined(space, "the block hain", finished = true))
+        assertTrue(space.isOver("the block"))
+    }
+
+    /** Settled with the word after it, so it cannot touch the same words later on. */
+    @Test fun aGuessIsOverWhenTheWordAfterItEnds() {
+        assertFalse(space.isOver("the block")) // just made: its own space is being typed
+        assertTrue(space.isOver("the block xyz"))
+        assertTrue(space.isOver("the block "))
+        assertTrue(TapGuess("c", 'p', "o", "p").isOver("co"))
+    }
 }

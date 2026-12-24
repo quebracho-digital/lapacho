@@ -361,7 +361,11 @@ class LapachoIme : InputMethodService() {
 
     /** The learning mode as the app left it: turned on, paused, deleted, or over. */
     private fun loadTaps() {
-        val now = tapStore.load()
+        // Learning is a help: a full disk must not take the keyboard down.
+        val now = runCatching { tapStore.load() }.getOrElse { e ->
+            Log.w(TAG, "could not read the tap zones", e)
+            TapLearning()
+        }
         // Another week, or none: what was learned in the last one is not its.
         if (now.until != taps.until) learned = TapZones()
         taps = now
@@ -375,7 +379,9 @@ class LapachoIme : InputMethodService() {
     private fun saveTaps() {
         leaveWord()
         if (learned.count() < SAVE_TAPS) return
-        tapStore.merge(taps.until, learned)
+        runCatching { tapStore.merge(taps.until, learned) }.onFailure { e ->
+            Log.w(TAG, "could not save the tap zones", e)
+        }
         learned = TapZones()
     }
 
@@ -391,15 +397,15 @@ class LapachoIme : InputMethodService() {
     }
 
     /** The word before the cursor just ended: its taps count if it is a word the keyboard knows. */
-    private fun learnWord() {
+    private fun learnWord(next: Char) {
         if (!learning()) return tapWord.clear()
-        val word = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
         tapProfile = profile()
-        tapWord.finished(word, predictor::knows)
+        tapWord.finished(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty(), next, predictor::knows)
     }
 
     /** No going back into the last word: what it teaches counts, and the rest is forgotten. */
     private fun leaveWord() {
+        guess = null
         learned.add(tapProfile, tapWord.settle())
         tapWord.clear()
     }
@@ -616,10 +622,12 @@ class LapachoIme : InputMethodService() {
 
     /** Replaces the word being typed with [word], plus the space after it. */
     private fun commitSuggestion(word: String) {
-        val typed = currentWord(currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0))
+        val before = currentInputConnection?.getTextBeforeCursor(WORD_LOOKBEHIND, 0)?.toString().orEmpty()
+        val typed = currentWord(before)
+        guess = null
         if (learning()) {
             tapProfile = profile()
-            tapWord.replaced(typed, word, predictor::knows)
+            tapWord.replaced(before, word, predictor::knows)
         }
         currentInputConnection?.deleteSurroundingText(typed.length, 0)
         commitText("$word ")
@@ -740,7 +748,8 @@ class LapachoIme : InputMethodService() {
             // Anything but a letter ends the word.
             if (text.singleOrNull()?.isLetter() != true) {
                 settleGuess(finished = true)
-                learnWord()
+                // An emoji is more than one: any symbol will do for it.
+                learnWord(text.singleOrNull() ?: '#')
             }
             val swap = autoSpace && text in CLOSING_MARKS &&
                 currentInputConnection?.getTextBeforeCursor(1, 0) == " "
@@ -778,6 +787,7 @@ class LapachoIme : InputMethodService() {
             val ic = currentInputConnection ?: return
             val before = ic.getTextBeforeCursor(WORD_LOOKBEHIND, 0) ?: ""
             val length = wordDeleteLength(before)
+            guess = null
             if (learning()) before.takeLast(length).reversed().forEach { tapWord.deleted(it) }
             ic.deleteSurroundingText(length, 0)
             refreshStrip()
@@ -798,7 +808,7 @@ class LapachoIme : InputMethodService() {
         if (pool == null) {
             autoSpace = false
             settleGuess(finished = true)
-            learnWord()
+            learnWord('\n')
             commitText("\n")
             refreshStrip()
             return
@@ -1423,7 +1433,11 @@ class LapachoIme : InputMethodService() {
         val pending = guess ?: return
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(2 * WORD_LOOKBEHIND, 0)?.toString() ?: return
-        val whole = pending.joined(before, finished, ::isPrefix, predictor::knows) ?: return
+        val whole = pending.joined(before, finished, ::isPrefix, predictor::knows)
+        if (whole == null) {
+            if (finished && pending.isOver(before)) guess = null
+            return
+        }
         guess = null
         // Its letters are part of another word now.
         leaveWord()

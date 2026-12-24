@@ -38,6 +38,15 @@ class TapLearningTest {
         assertFalse(java.io.File("src/main/AndroidManifest.xml").readText().contains("android.permission.INTERNET"))
     }
 
+    /** allowBackup=false does not stop a phone-to-phone transfer on every phone since Android 12. */
+    @Test fun nothingMovesToAnotherPhone() {
+        assertTrue(java.io.File("src/main/AndroidManifest.xml").readText().contains("android:dataExtractionRules=\"@xml/data_extraction_rules\""))
+        val rules = java.io.File("src/main/res/xml/data_extraction_rules.xml").readText()
+        for (part in listOf("cloud-backup", "device-transfer")) for (domain in listOf("root", "file", "database", "sharedpref", "external")) {
+            assertTrue("$part $domain", rules.substringAfter("<$part>").substringBefore("</$part>").contains("<exclude domain=\"$domain\" path=\".\" />"))
+        }
+    }
+
     @Test fun offUntilTurnedOn() {
         assertFalse(store.load().isOn(now))
         assertFalse(store.merge(store.load().until, some()))

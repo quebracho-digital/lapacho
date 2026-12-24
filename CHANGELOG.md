@@ -4,6 +4,18 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — fixes from the audit of `0.1.57`
+
+- *Learn my taps* cut a password typed in an ordinary field at its digits and
+  symbols and counted the pieces that were words. A word now counts only with
+  three letters or more, on its own between spaces and normal punctuation.
+- A guess of a space is forgotten once it is deleted or the next word ends:
+  before, it could take back a space you typed yourself.
+- A wrong letter hit in the middle of its key is a spelling mistake, not a slip,
+  and no longer moves a border.
+- Nothing of Lapacho is copied when moving to a new phone.
+- A full disk no longer closes the keyboard while it is learning.
+
 ### Keyboard — *Learn my taps* learns from the whole corrected word (`0.1.57`)
 
 Until now only a letter deleted and retyped at once counted as a slip. Now going
