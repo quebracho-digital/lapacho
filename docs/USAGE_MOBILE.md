@@ -319,10 +319,11 @@ Lapacho never stores a password, and never shows one:
   something is on the clipboard, the 🔑 ••••••  chip is still there, so a
   copied password can go into a password field. The key you touch is always the
   key that gets typed: nothing corrects or learns there. A tap right on the line
-  between two keys types nothing: the keyboard turns red for a moment and says so,
-  with two short ticks if vibration is on, so tap again. All of this goes on after
-  "show password". Inside a web page, the next field you go to can be taken for the
-  same one, and stay private until the keyboard closes.
+  between two keys types nothing: the keys it was between, two or more, light up in
+  red for a moment and the strip says so, with two short ticks if vibration is on, so tap again. All of this goes on after
+  "show password". In web pages, and in apps that draw all their fields as one, the
+  next field you go to can be taken for the same one: private, refusals included,
+  until the keyboard closes.
 - **A secret stored anyway** — saved on purpose with SAVE in the app, or
   captured by a version before 0.1.7, which had no classifier — is shown as
   🔑 •••••• with a short id. **CLEAR HISTORY** removes it.

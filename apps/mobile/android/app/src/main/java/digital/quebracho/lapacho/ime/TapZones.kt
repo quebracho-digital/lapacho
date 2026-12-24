@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * A letter key on screen, in pixels of the rows that hold it. [above] is the
  * gap over the top row, not drawn, whose taps are the key's too.
  */
-class KeyBox(val key: Char, val left: Float, val top: Float, val width: Float, val height: Float, private val above: Float = 0f) {
+class KeyBox(val key: Char, val left: Float, val top: Float, val width: Float, val height: Float, val above: Float = 0f) {
     /** Where a touch at [fx], [fy] of the key's view, gap included, is. */
     fun at(fx: Float, fy: Float) = left + fx * width to top - above + fy * (height + above)
     fun dx(x: Float) = (x - left) / width - 0.5f

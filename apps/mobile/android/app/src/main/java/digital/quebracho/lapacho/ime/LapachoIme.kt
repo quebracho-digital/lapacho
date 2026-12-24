@@ -13,6 +13,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
@@ -42,6 +43,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
 import kotlin.math.hypot
 import digital.quebracho.lapacho.EXTRA_IS_SENSITIVE
 import digital.quebracho.lapacho.Emoji
@@ -112,6 +114,8 @@ class LapachoIme : InputMethodService() {
     private var passwordField = false
     // Until when the keyboard shows that a tap was refused.
     private var rejectedUntil = 0L
+    // The keys it was between, lit meanwhile. Only on screen: never logged or kept.
+    private var inDoubt = emptyList<View>()
     private var secretOnClipboard = false
     // Search mode: non-null while searching. The keys edit [query] instead of
     // the field, and the strip shows what in this pool matches it.
@@ -516,19 +520,52 @@ class LapachoIme : InputMethodService() {
 
     /**
      * A refused tap has to be seen: vibration can be off, and a letter
-     * missing behind the dots cannot. The whole keyboard turns red, which no
-     * skin can hide, and the strip says why. The same whichever keys the tap
-     * was between, and for [REJECTED_MS] even if more keys follow.
+     * missing behind the dots cannot. The keys it was between light up, and
+     * the strip says why, for [REJECTED_MS] or until the next key is typed.
      */
     private fun showRejected(): Boolean {
         val left = rejectedUntil - SystemClock.uptimeMillis()
         val show = passwordField && left > 0
-        (learningBar.parent as? View)?.setBackgroundColor(if (show) LEARNING_COLOR else bgColor)
         if (show) {
             pasteStrip.addView(pasteButton(strings.getString(R.string.tap_rejected)) {})
             pasteStrip.postDelayed(stripRefresh, left)
+        } else if (inDoubt.isNotEmpty()) {
+            inDoubt.forEach { paint(it, keyColor) }
+            inDoubt = emptyList()
+            // ⇧ has colours of its own.
+            relabel()
         }
         return show
+    }
+
+    /** The tap at [x], [y] of [key] was refused: light every key it was between. */
+    private fun reject(key: View, x: Float, y: Float) {
+        feedback.rejected()
+        rejectedUntil = 0
+        showRejected() // the ones of a refusal just before go out
+        val root = learningBar.parent as ViewGroup
+        val at = Rect()
+        val views = (0 until keyRows.childCount).map { keyRows.getChildAt(it) to gapOver(it) } + (enterKey.parent as View to 0)
+        val keys = views.flatMap { (row, gap) ->
+            (row as? ViewGroup)?.children?.filter { it.isShown }?.map { k ->
+                at.set(0, 0, k.width, k.height)
+                root.offsetDescendantRectToMyCoords(k, at)
+                k to KeyBox(' ', at.left.toFloat(), at.top.toFloat() + gap, at.width().toFloat(), at.height().toFloat() - gap, gap.toFloat())
+            }?.toList().orEmpty()
+        }
+        val landed = keys.first { it.first === key }.second
+        inDoubt = inDoubt(landed.left + x, landed.top - landed.above + y, landed, keys.map { it.second }).map { keys[it].first }
+        inDoubt.forEach { paint(it, LEARNING_COLOR, dp(2f).toInt()) }
+        rejectedUntil = SystemClock.uptimeMillis() + REJECTED_MS
+        refreshStrip()
+    }
+
+    /** [border]: in the colour of the letters, which every skin keeps apart from its keys. */
+    private fun paint(key: View, color: Int, border: Int = 0) {
+        (((key.background as RippleDrawable).getDrawable(0) as InsetDrawable).drawable as GradientDrawable).apply {
+            setColor(color)
+            setStroke(border, textColor)
+        }
     }
 
     private fun refreshStrip() {
@@ -959,11 +996,13 @@ class LapachoIme : InputMethodService() {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     flushPendingTap()
                     if (passwordField && fallsBetween(v, event.getX(event.actionIndex), event.getY(event.actionIndex))) {
-                        // No highlight either: nothing was pressed.
-                        feedback.rejected()
-                        rejectedUntil = SystemClock.uptimeMillis() + REJECTED_MS
-                        refreshStrip()
+                        reject(v, event.getX(event.actionIndex), event.getY(event.actionIndex))
                         return@setOnTouchListener true
+                    }
+                    if (rejectedUntil > 0) {
+                        // Not at once: a key typed in the same burst must not hide it.
+                        rejectedUntil = minOf(rejectedUntil, SystemClock.uptimeMillis() + REJECTED_MIN_MS)
+                        refreshStripSoon()
                     }
                     // After the flush: a rolled key before this one reads its own.
                     tapAt = event.getX(event.actionIndex) / v.width to event.getY(event.actionIndex) / v.height
@@ -1223,7 +1262,7 @@ class LapachoIme : InputMethodService() {
                                 Shift.ONCE -> SHIFT_ONCE_COLOR
                                 Shift.OFF -> keyColor
                             }
-                            (((key.background as RippleDrawable).getDrawable(0) as InsetDrawable).drawable as GradientDrawable).setColor(tint)
+                            paint(key, tint)
                         }
                     },
                 )
@@ -1744,6 +1783,21 @@ class LapachoIme : InputMethodService() {
             left && fx < DOUBT || right && fx > 1 - DOUBT || above && fy < DOUBT || fy > 1 - DOUBT
 
         private const val REJECTED_MS = 1200L
+        private const val REJECTED_MIN_MS = 400L
+        /**
+         * Which of [keys] a refused tap at [x], [y] was between: [landed] and
+         * every one less than [DOUBT] of it away. Rows need not line up, so
+         * at a corner they are three, or four where the rows do.
+         */
+        fun inDoubt(x: Float, y: Float, landed: KeyBox, keys: List<KeyBox>): List<Int> {
+            val dx = DOUBT * landed.width
+            val dy = DOUBT * landed.height
+            return keys.indices.filter { i ->
+                val k = keys[i]
+                x > k.left - dx && x < k.left + k.width + dx && y > k.top - k.above - dy && y < k.top + k.height + dy
+            }
+        }
+
         /** Each key's side of the strip where a tap in a password is refused, in keys. */
         const val DOUBT = 0.03f
 

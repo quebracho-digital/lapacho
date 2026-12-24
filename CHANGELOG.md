@@ -16,9 +16,9 @@ navigation bar until the keyboard is closed.
 ### Keyboard — in a password, a tap between two keys types nothing (`0.1.57`)
 
 Behind the dots you cannot see a wrong letter. In password and PIN fields a tap
-on the line between two keys is now refused: the keyboard turns red for a moment,
-the strip says "Between two keys: tap again", and the phone gives two short ticks
-if vibration is on. It looks the same whichever keys they were. Space, ⌫, ⇧ and ↵ always work.
+on the line between two keys is now refused: the keys it was between,
+two or more, light up for a moment, the strip says "Between keys: tap
+again", and the phone gives two short ticks if vibration is on. Space, ⌫, ⇧ and ↵ always work.
 
 ### Keyboard — vibration and sound have their own switches (`0.1.57`)
 
