@@ -188,7 +188,7 @@ keyboard takes that back when the rest of the word proves it wrong
 (`block hain` → `blockchain`). On the line between two keys the commoner letter
 wins. *Learn my taps*, off by default, fits the borders to your own fingers.
 The drawn keys never move, the middle of a key is always that key, and password
-fields get none of this. ↵ searches, sends or goes on, as the field asks. Vibration and sound have a
+fields get none of this: there, a tap on the line between two keys is refused. ↵ searches, sends or goes on, as the field asks. Vibration and sound have a
 switch each. A tap a little over the top row types its key: a gap
 keeps it from pasting the clip above. What each decision rests on: [`docs/DECISIONS.md`](docs/DECISIONS.md#how-a-tap-is-read-and-the-evidence).
 

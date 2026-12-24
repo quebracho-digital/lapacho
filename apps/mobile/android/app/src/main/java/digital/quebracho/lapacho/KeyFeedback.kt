@@ -2,6 +2,8 @@ package digital.quebracho.lapacho
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 
@@ -37,8 +39,17 @@ class KeyFeedback(context: Context) {
 
     fun buzz() = vibrate(VibrationEffect.createOneShot(PRESS_MS, VibrationEffect.DEFAULT_AMPLITUDE))
 
+    /** Two ticks: that tap typed nothing, tap again. */
+    fun rejected() = vibrate(VibrationEffect.createWaveform(longArrayOf(0, 25, 70, 25), -1))
+
     private fun vibrate(effect: VibrationEffect) {
-        if (prefs.vibrate) vibrator.vibrate(effect)
+        if (!prefs.vibrate) return
+        // Said out loud: left to guess, Android took one of the two for something else.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+        } else {
+            vibrator.vibrate(effect)
+        }
     }
 
     private companion object {

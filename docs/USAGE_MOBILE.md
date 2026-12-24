@@ -318,7 +318,9 @@ Lapacho never stores a password, and never shows one:
   history ("🔒 campo privado: historial oculto") and nothing is captured. If
   something is on the clipboard, the 🔑 ••••••  chip is still there, so a
   copied password can go into a password field. The key you touch is always the
-  key that gets typed: nothing corrects or learns there. That goes on after
+  key that gets typed: nothing corrects or learns there. A tap right on the line
+  between two keys types nothing: no key lights up and you feel two short ticks
+  (if vibration is on), so tap again. That goes on after
   "show password", for as long as the password is in the field.
 - **A secret stored anyway** — saved on purpose with SAVE in the app, or
   captured by a version before 0.1.7, which had no classifier — is shown as

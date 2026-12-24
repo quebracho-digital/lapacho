@@ -108,6 +108,8 @@ class LapachoIme : InputMethodService() {
     private var shift = Shift.OFF
     private var lastShiftTapMs = 0L
     private var privateField = false
+    // A password or a PIN: a tap between two keys types nothing; see [betweenKeys].
+    private var passwordField = false
     private var secretOnClipboard = false
     // Search mode: non-null while searching. The keys edit [query] instead of
     // the field, and the strip shows what in this pool matches it.
@@ -196,6 +198,8 @@ class LapachoIme : InputMethodService() {
     // Redraws each key of the current layer for the current shift and dead
     // key, in place; see [relabel].
     private val relabels = mutableListOf<() -> Unit>()
+    // The letters, digits and symbols in the rows: not ⇧, not ⌫.
+    private val characterKeys = HashSet<View>()
     private var createdAtNanos: Long = 0
     private var lastCapturedId: String? = null
     private lateinit var strings: Resources
@@ -302,6 +306,8 @@ class LapachoIme : InputMethodService() {
         enterAction = info?.let { enterAction(it.inputType, it.imeOptions) }
         showEnter()
         prose = info != null && LetterPrior.fits(info.inputType)
+        passwordField = info != null && (isPasswordField(info.inputType) ||
+            staysPrivate(passwordField, restarting, info.initialSelEnd))
         loadTaps()
         // A dictionary imported or removed in the companion since the last
         // show: new words, and possibly new keys to hold. Before the layer
@@ -915,6 +921,11 @@ class LapachoIme : InputMethodService() {
                 // pointer-down, not a down.
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     flushPendingTap()
+                    if (passwordField && fallsBetween(v, event.getX(event.actionIndex), event.getY(event.actionIndex))) {
+                        // No highlight either: nothing was pressed.
+                        feedback.rejected()
+                        return@setOnTouchListener true
+                    }
                     // After the flush: a rolled key before this one reads its own.
                     tapAt = event.getX(event.actionIndex) / v.width to event.getY(event.actionIndex) / v.height
                     v.drawableHotspotChanged(event.x, event.y)
@@ -935,6 +946,16 @@ class LapachoIme : InputMethodService() {
             true
         }
         key.setOnClickListener { onTap() }
+    }
+
+    /** Whether a touch on [key], a letter, digit or symbol of the rows, is too close to the next key to tell. */
+    private fun fallsBetween(key: View, x: Float, y: Float): Boolean {
+        val row = key.parent as? ViewGroup ?: return false
+        val r = keyRows.indexOfChild(row)
+        if (r < 0 || key !in characterKeys) return false
+        val k = row.indexOfChild(key)
+        val gap = gapOver(r)
+        return betweenKeys(x / key.width, (y - gap) / (key.height - gap), left = k > 0, right = k < row.childCount - 1, above = r > 0)
     }
 
     private fun flushPendingTap() {
@@ -1163,6 +1184,7 @@ class LapachoIme : InputMethodService() {
                 // Shift is read when the key is typed, not when it was drawn.
                 addView(
                     keyButton(c, 1f, alternates, gap = gap) { typeMeant(c, withShift) }.also { key ->
+                        characterKeys += key
                         // What a swipe reads the key as; see [swipeRows].
                         if (c.length == 1 && c[0].isLetter()) key.tag = c[0]
                         // Shifted too, so the hint on the key says what the row will
@@ -1474,6 +1496,7 @@ class LapachoIme : InputMethodService() {
     private fun showLayer() {
         keyRows.removeAllViews()
         relabels.clear()
+        characterKeys.clear()
         val rows = when (layer) {
             Layer.LETTERS -> letterRows()
             Layer.SYMBOLS -> SYMBOL_ROWS
@@ -1670,7 +1693,11 @@ class LapachoIme : InputMethodService() {
          * banking apps).
          */
         fun isPrivateField(inputType: Int, imeOptions: Int): Boolean {
-            if (imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return true
+            return imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 || isPasswordField(inputType)
+        }
+
+        /** A password or a numeric PIN: what is typed may not be seen. */
+        fun isPasswordField(inputType: Int): Boolean {
             val variation = inputType and InputType.TYPE_MASK_VARIATION
             return when (inputType and InputType.TYPE_MASK_CLASS) {
                 InputType.TYPE_CLASS_TEXT -> variation in setOf(
@@ -1682,6 +1709,18 @@ class LapachoIme : InputMethodService() {
                 else -> false
             }
         }
+
+        /**
+         * Whether a tap at [fx], [fy] of a key, 0 to 1, is on the line it
+         * shares with another: behind the dots a guess cannot be seen, so
+         * none is made. There is always a key below. An edge without a
+         * neighbour is the key's to the end.
+         */
+        fun betweenKeys(fx: Float, fy: Float, left: Boolean, right: Boolean, above: Boolean): Boolean =
+            left && fx < DOUBT || right && fx > 1 - DOUBT || above && fy < DOUBT || fy > 1 - DOUBT
+
+        /** Each key's side of the strip where a tap in a password is refused, in keys. */
+        const val DOUBT = 0.05f
 
         /**
          * What ↵ does in a field, or null for a line break: only when the

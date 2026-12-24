@@ -4,6 +4,12 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — in a password, a tap between two keys types nothing (`0.1.57`)
+
+Behind the dots you cannot see a wrong letter. In password and PIN fields a tap
+on the line between two keys is now refused: the key does not light up, the phone
+gives two short ticks, and you tap again. Space, ⌫, ⇧ and ↵ always work.
+
 ### Keyboard — vibration and sound have their own switches (`0.1.57`)
 
 **KEY PRESS** in the app turns each on or off; sound no longer depends on
