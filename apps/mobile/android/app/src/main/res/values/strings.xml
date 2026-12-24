@@ -124,6 +124,10 @@
 
     <!-- Learning mode: where the taps land -->
     <string name="taps">Learn my taps</string>
+    <string name="feedback">Key press</string>
+    <string name="feedback_vibrate">Vibrate</string>
+    <string name="feedback_vibrate_off">Vibrate (off now: turn on touch vibration in the phone\'s settings)</string>
+    <string name="feedback_sound">Sound (not in silent or vibrate mode)</string>
     <string name="taps_header">Learn my taps\n\n%1$s\nTaps counted: %2$d</string>
     <string name="taps_off">Off. Keys already learned keep their zones.</string>
     <string name="taps_on">On until %1$s.</string>

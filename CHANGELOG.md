@@ -4,6 +4,13 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — vibration and sound have their own switches (`0.1.57`)
+
+**KEY PRESS** in the app turns each on or off; sound no longer depends on
+the phone's touch sounds. Vibration starts on, sound off; with touch vibration off
+in the phone's settings Android allows none, and the app now says so. No sound with the phone in
+silent or vibrate mode, and every key sounds the same.
+
 ### Keyboard — ↵ does what the field asks (`0.1.57`)
 
 In a search box ↵ searches; elsewhere it goes, sends, moves to the next field

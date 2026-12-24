@@ -42,6 +42,7 @@ import digital.quebracho.lapacho.removeSkin
 import digital.quebracho.lapacho.InstalledDict
 import digital.quebracho.lapacho.MAX_LANGUAGES
 import digital.quebracho.lapacho.PickedDict
+import digital.quebracho.lapacho.FeedbackPrefs
 import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.UserError
 import digital.quebracho.lapacho.installDictionary
@@ -203,6 +204,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.clear_button).setOnClickListener { confirmClear() }
         findViewById<Button>(R.id.words_button).setOnClickListener { showLexicon() }
         findViewById<Button>(R.id.languages_button).setOnClickListener { showLanguages() }
+        findViewById<Button>(R.id.feedback_button).setOnClickListener { chooseFeedback() }
         findViewById<Button>(R.id.taps_button).setOnClickListener { showTaps() }
         findViewById<Button>(R.id.skin_button).setOnClickListener { chooseSkin() }
 
@@ -740,6 +742,23 @@ class MainActivity : AppCompatActivity() {
             .setMessage(R.string.taps_delete_message)
             .setPositiveButton(R.string.taps_delete) { _, _ -> store.deleteAll(); showTaps() }
             .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Saved as each box is ticked; the keyboard reads it the next time it opens. */
+    private fun chooseFeedback() {
+        val now = FeedbackPrefs.read(repo::getPreference)
+        val keys = listOf(FeedbackPrefs.VIBRATE_KEY, FeedbackPrefs.SOUND_KEY)
+        // Android drops every app's key vibrations then; say so, or the box looks broken.
+        val phoneSaysNo = Settings.System.getInt(contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0
+        val vibrate = if (phoneSaysNo) R.string.feedback_vibrate_off else R.string.feedback_vibrate
+        AlertDialog.Builder(this)
+            .setTitle(R.string.feedback)
+            .setMultiChoiceItems(
+                arrayOf(getString(vibrate), getString(R.string.feedback_sound)),
+                booleanArrayOf(now.vibrate, now.sound),
+            ) { _, i, on -> repo.setPreference(keys[i], on.toString()) }
+            .setPositiveButton(R.string.close, null)
             .show()
     }
 

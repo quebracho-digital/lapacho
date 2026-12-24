@@ -29,9 +29,7 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
-import android.view.SoundEffectConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -65,7 +63,9 @@ import digital.quebracho.lapacho.layouts
 import digital.quebracho.lapacho.isMasked
 import digital.quebracho.lapacho.ClipboardItem
 import digital.quebracho.lapacho.HISTORY_MAX
+import digital.quebracho.lapacho.FeedbackPrefs
 import digital.quebracho.lapacho.History
+import digital.quebracho.lapacho.KeyFeedback
 import digital.quebracho.lapacho.TapLearning
 import digital.quebracho.lapacho.TapStore
 import digital.quebracho.lapacho.Sensitivity
@@ -161,6 +161,7 @@ class LapachoIme : InputMethodService() {
     // and what this keyboard has added since, not written yet. The word being
     // typed is only ever in [tapWord].
     private lateinit var tapStore: TapStore
+    private lateinit var feedback: KeyFeedback
     private var taps = TapLearning()
     private var learned = TapZones()
     private val tapWord = TapWord()
@@ -206,6 +207,7 @@ class LapachoIme : InputMethodService() {
         // both processes under this app's UID) — no IPC needed to read it.
         repo = History(applicationContext)
         tapStore = TapStore(filesDir)
+        feedback = KeyFeedback(this)
     }
 
     /**
@@ -289,6 +291,7 @@ class LapachoIme : InputMethodService() {
         // A skin imported or removed in the companion since the view was built.
         if (skinSignature(this) != skinSig) setInputView(onCreateInputView())
         autoSpace = false
+        feedback.prefs = FeedbackPrefs.read(repo::getPreference)
         // Re-read top-N every time the keyboard becomes visible (docs §4.4:
         // "load from storage when the IME/app becomes active", not on every
         // keystroke). This is also the read half of the P0 exit criterion:
@@ -845,7 +848,9 @@ class LapachoIme : InputMethodService() {
         Button(this).apply {
             text = label
             isAllCaps = false
-            setOnClickListener { flushPendingTap(); keyFeedback(it); onClick() }
+            // The sound is ours to play, or not: see [KeyFeedback].
+            isSoundEffectsEnabled = false
+            setOnClickListener { flushPendingTap(); feedback.press(); onClick() }
         }
 
     /**
@@ -914,8 +919,7 @@ class LapachoIme : InputMethodService() {
                     tapAt = event.getX(event.actionIndex) / v.width to event.getY(event.actionIndex) / v.height
                     v.drawableHotspotChanged(event.x, event.y)
                     v.isPressed = true
-                    keyFeedback(v)
-                    v.playSoundEffect(SoundEffectConstants.CLICK)
+                    feedback.press()
                     pendingTap = onTap
                     lastKeyDownAt = event.eventTime
                     onDown()
@@ -956,7 +960,7 @@ class LapachoIme : InputMethodService() {
         val open = Runnable {
             // The hold is the press: the release types nothing.
             pendingTap = null
-            keyFeedback(key)
+            feedback.buzz()
             onHold()
         }
         pressable(
@@ -987,7 +991,7 @@ class LapachoIme : InputMethodService() {
         again = Runnable {
             // Repeating is the press: the release deletes nothing more.
             pendingTap = null
-            keyFeedback(key)
+            feedback.buzz()
             onRepeat()
             key.postDelayed(again, REPEAT_EVERY_MS)
         }
@@ -1112,16 +1116,6 @@ class LapachoIme : InputMethodService() {
         text.setSpan(SuperscriptSpan(), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         text.setSpan(ForegroundColorSpan(HINT_COLOR), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return text
-    }
-
-    /**
-     * Vibration on every key and chip, following the system's own touch /
-     * keyboard vibration setting (no setting of ours). The click sound needs
-     * nothing: performClick() already plays it when the system's "touch
-     * sounds" setting is on.
-     */
-    private fun keyFeedback(view: View) {
-        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
     private fun dp(v: Float): Float = v * resources.displayMetrics.density
@@ -1532,14 +1526,14 @@ class LapachoIme : InputMethodService() {
             }
             setOnItemClickListener { _, v, i, _ ->
                 if (all[i] === BLANK) return@setOnItemClickListener
-                keyFeedback(v)
+                feedback.buzz()
                 output(all[i].glyph)
             }
             setOnItemLongClickListener { _, v, i, _ ->
                 if (all[i] === BLANK) return@setOnItemLongClickListener true
                 val glyph = all[i].glyph
                 val label = if (glyph in favorites) R.string.fav_remove else R.string.fav_add
-                keyFeedback(v)
+                feedback.buzz()
                 popupNear(v, 0) { row, popup ->
                     row.addView(
                         pasteButton(strings.getString(label, glyph)) {

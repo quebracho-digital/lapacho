@@ -366,8 +366,11 @@ second, shorter than Android's usual long press — and they appear above it;
 tap the one you want. A long press never types on its own. The row goes away
 if you touch anywhere else, or by itself after 5 seconds.
 
-Keys vibrate and click according to the phone's own settings (keyboard
-vibration, touch sounds); Lapacho has no setting of its own for that.
+**KEY PRESS** in the app says whether keys vibrate (on at first) and sound (off at
+first), whatever the phone's touch sounds setting is. Vibration also needs the
+phone's own touch vibration on: Android drops it otherwise, and the app says so. With the phone in silent or
+vibrate mode they never sound. Every key sounds the same, so the sound gives
+nothing away.
 
 ## Skins
 

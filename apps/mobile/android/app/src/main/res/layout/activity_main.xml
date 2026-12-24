@@ -74,11 +74,24 @@
             android:text="@string/skin" />
     </LinearLayout>
 
-    <Button
-        android:id="@+id/taps_button"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/taps" />
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/taps_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/taps" />
+
+        <Button
+            android:id="@+id/feedback_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/feedback" />
+    </LinearLayout>
 
     <TextView
         android:layout_width="match_parent"
