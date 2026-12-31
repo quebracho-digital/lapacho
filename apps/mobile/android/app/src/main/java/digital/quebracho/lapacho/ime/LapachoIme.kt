@@ -2,6 +2,7 @@ package digital.quebracho.lapacho.ime
 
 import digital.quebracho.lapacho.app.MainActivity
 import digital.quebracho.lapacho.app.R
+import android.animation.ValueAnimator
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -181,6 +183,9 @@ class LapachoIme : InputMethodService() {
     // The keyboard's shape when the word in [tapWord] was typed; see [profile].
     private var tapProfile = ""
     private lateinit var learningBar: TextView
+    private lateinit var spaceKey: TextView
+    // Over the whole keyboard; see [showTouch].
+    private lateinit var trail: TouchTrail
     // Long-press alternates: [BASE_LONG_PRESS] plus what the dictionaries
     // of the layout on screen add (ñ comes from Spanish's).
     private var longPress: Map<String, String> = BASE_LONG_PRESS
@@ -274,6 +279,7 @@ class LapachoIme : InputMethodService() {
                 )
             }
         }
+        trail = TouchTrail(root, swipeColor, dp(TouchTrail.RADIUS_DP))
         root.addView(learningBar)
         showLearning()
         pasteStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -957,19 +963,8 @@ class LapachoIme : InputMethodService() {
             maxLines = 1
             setTextColor(textColor)
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, KEY_TEXT_DP)
-            // The gap between keys is drawn, not a margin: a margin is a strip
-            // no key owns, and a fast tap that landed there typed nothing.
-            // [gap], the same way, is over the key and part of it. A wider
-            // gap [between] keys makes the drawn key smaller, never its cell.
-            val m = dp(between / 2).toInt()
-            background = RippleDrawable(
-                ColorStateList.valueOf(Color.GRAY),
-                InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(KEY_RADIUS_DP) }, m, m + gap, m, m),
-                null,
-            )
+            drawKey(this, color, gap, between)
             isClickable = true
-            // Centres the letter on the key as drawn.
-            setPadding(0, gap, 0, 0)
             layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp).toInt() + 2 * dp(KEY_GAPS[0] / 2).toInt() + gap, weight)
             if (alternates == null) {
                 pressable(this, onClick)
@@ -977,6 +972,23 @@ class LapachoIme : InputMethodService() {
             }
             holdToOpen(this, LONG_PRESS_MS, onHold = { showAlternates(this, alternates) }, onTap = onClick)
         }
+
+    /**
+     * The gap between keys is drawn, not a margin: a margin is a strip
+     * no key owns, and a fast tap that landed there typed nothing.
+     * [gap], the same way, is over the key and part of it. A wider
+     * gap [between] keys makes the drawn key smaller, never its cell.
+     */
+    private fun drawKey(key: View, color: Int, gap: Int, between: Float) {
+        val m = dp(between / 2).toInt()
+        key.background = RippleDrawable(
+            ColorStateList.valueOf(Color.GRAY),
+            InsetDrawable(GradientDrawable().apply { setColor(color); cornerRadius = dp(KEY_RADIUS_DP) }, m, m + gap, m, m),
+            null,
+        )
+        // Centres the letter on the key as drawn.
+        key.setPadding(0, gap, 0, 0)
+    }
 
     /**
      * Types [onTap] when the finger lifts — or as soon as another key goes
@@ -992,6 +1004,8 @@ class LapachoIme : InputMethodService() {
      * which never touch.
      */
     private fun pressable(key: View, onTap: () -> Unit, onDown: () -> Unit = {}, onUp: () -> Unit = {}) {
+        // Where this key was pressed, on the keyboard; see [showTouch].
+        var pressedAt: PointF? = null
         key.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 // A second finger on the same key ("ll" with both thumbs) is a
@@ -1009,6 +1023,7 @@ class LapachoIme : InputMethodService() {
                     }
                     // After the flush: a rolled key before this one reads its own.
                     tapAt = event.getX(event.actionIndex) / v.width to event.getY(event.actionIndex) / v.height
+                    pressedAt = onKeyboard(v, event.getX(event.actionIndex), event.getY(event.actionIndex))
                     v.drawableHotspotChanged(event.x, event.y)
                     v.isPressed = true
                     feedback.press()
@@ -1022,11 +1037,47 @@ class LapachoIme : InputMethodService() {
                     if (pendingTap === onTap) {
                         if (event.actionMasked == MotionEvent.ACTION_UP) flushPendingTap() else pendingTap = null
                     }
+                    // After the letter, never before it.
+                    if (event.actionMasked == MotionEvent.ACTION_UP) pressedAt?.let(::showTouch)
+                    pressedAt = null
                 }
             }
             true
         }
         key.setOnClickListener { onTap() }
+    }
+
+    /** The point [x], [y] of [key] on the whole keyboard, or null if it is not one of its keys: a chip, a popup. */
+    private fun onKeyboard(key: View, x: Float, y: Float): PointF? {
+        if (key.parent !== enterKey.parent && key.parent?.parent !== keyRows) return null
+        val at = Rect()
+        (learningBar.parent as ViewGroup).offsetDescendantRectToMyCoords(key, at)
+        return PointF(at.left + x, at.top + y)
+    }
+
+    /**
+     * The drop goes where the finger came down, not where it left: that is
+     * the point [typeMeant] reads, and a fast thumb slides as it lifts.
+     */
+    private fun showTouch(at: PointF) {
+        if (TouchTrail.shows(feedback.prefs.trail, privateField, ValueAnimator.areAnimatorsEnabled())) trail.show(at.x, at.y)
+    }
+
+    /**
+     * The tap on [landed] typed [meant]: that is the key to light. The one
+     * under the finger had to light on the way down, before the letter was
+     * decided; left to fade, it shows a mistake nobody made.
+     */
+    private fun lightInstead(landed: Char, meant: Char) {
+        fun keyOf(c: Char) = characterKeys.firstOrNull { it.tag == c }
+        keyOf(landed)?.apply {
+            isPressed = false
+            // A new one: nothing else stops a ripple halfway since Android 12.
+            drawKey(this, keyColor, gap = paddingTop, between = keyGapDp)
+        }
+        val typed = (if (meant == ' ') spaceKey else keyOf(meant)) ?: return
+        typed.isPressed = true
+        typed.postDelayed({ typed.isPressed = false }, LIGHT_MS)
     }
 
     /** Whether a touch on [key], a letter, digit or symbol of the rows, is too close to the next key to tell. */
@@ -1528,7 +1579,10 @@ class LapachoIme : InputMethodService() {
             prior = if (prose) letterPrior() else null,
             spaceOver = { w, c -> if (prose) predictor.spaceOver(w, c.toString()) else 0f },
         )
-        if (meant != key[0]) guess = TapGuess(word, key[0], shifted(meant.toString()))
+        if (meant != key[0]) {
+            guess = TapGuess(word, key[0], shifted(meant.toString()))
+            lightInstead(key[0], meant)
+        }
         if (meant == ' ') {
             output(" ")
             // From the space bar's centre, a row below.
@@ -1715,7 +1769,8 @@ class LapachoIme : InputMethodService() {
                     holdToOpen(this, LONG_PRESS_MS, onHold = { showMore(this) }, onTap = { type(",") })
                 },
             )
-            addView(keyButton(strings.getString(R.string.key_space), 4.7f) { output(" "); if (learning()) tapWord.space(tapAt.second - 0.5f) })
+            spaceKey = keyButton(strings.getString(R.string.key_space), 4.7f) { output(" "); if (learning()) tapWord.space(tapAt.second - 0.5f) }
+            addView(spaceKey)
             addView(keyButton(".", 1f, PUNCT_ALTERNATES) { type(".") })
             enterKey = keyButton("↵", 1.2f) {}
             holdToOpen(enterKey, LONG_PRESS_MS, onHold = ::showEnterChoices, onTap = ::enter, holds = { enterChoices.isNotEmpty() && !searching })
@@ -1949,6 +2004,8 @@ class LapachoIme : InputMethodService() {
         /** Longer than a key's: this one writes to a list that outlives the session. */
         private const val LEARN_PRESS_MS = 500L
         private const val REPEAT_AFTER_MS = 400L
+        /** How long a key lit by [lightInstead] stays so: about a quick tap. */
+        private const val LIGHT_MS = 100L
         /**
          * Between two words deleted by a held backspace. Deleting a word is
          * instant; this is the pause after it, long enough to lift the
