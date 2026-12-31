@@ -383,6 +383,12 @@ so. With the phone in silent or vibrate mode they never sound. Do Not Disturb
 and a system volume of 0 mute them too, and the app says so. Every key sounds
 the same, so the sound gives nothing away.
 
+The same dialog switches the **touch trail**, on at first: as a finger lifts, a
+drop marks the exact point where it came down and fades out. A tap near an edge
+can type the key beside it; then that key lights up, and the drop still shows
+where you really pressed. There is no drop in passwords and private fields, on
+the clips, nor with the phone's animations turned off (the app says so then).
+
 ## Skins
 
 A skin changes the keyboard's colours and the order of its blocks. It is

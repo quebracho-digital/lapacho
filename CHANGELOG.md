@@ -4,6 +4,20 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Keyboard — see where your finger pressed (`0.1.59`)
+
+As a finger lifts, a soft drop marks the exact point it pressed, strongest there
+and falling off around it, and fades out in a quarter of a second. It shows how
+near a key's edge you are tapping, which the lit key does not. Never in passwords
+or private fields, and not on a phone with animations turned off; nothing is
+stored. **KEY PRESS** in the app switches it off.
+
+### Keyboard — the key that lights is the one that was typed (`0.1.59`)
+
+When a tap near an edge is read as the key beside it, or as the space, that key
+now lights up. Only the one under the finger did, so a word that came out right
+looked like a mistake.
+
 ### Keyboard — a high tap on the space bar after a short word (`0.1.58`)
 
 "no", "la" or "si" and a space that landed a little high came out as "nob",

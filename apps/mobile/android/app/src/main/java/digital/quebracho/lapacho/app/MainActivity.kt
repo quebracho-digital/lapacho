@@ -1,5 +1,6 @@
 package digital.quebracho.lapacho.app
 
+import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -751,7 +752,7 @@ class MainActivity : AppCompatActivity() {
     /** Saved as each box is ticked; the keyboard reads it the next time it opens. */
     private fun chooseFeedback() {
         val now = FeedbackPrefs.read(repo::getPreference)
-        val keys = listOf(FeedbackPrefs.VIBRATE_KEY, FeedbackPrefs.SOUND_KEY)
+        val keys = listOf(FeedbackPrefs.VIBRATE_KEY, FeedbackPrefs.SOUND_KEY, FeedbackPrefs.TRAIL_KEY)
         // Android drops every app's key vibrations then; say so, or the box looks broken.
         val phoneSaysNo = Settings.System.getInt(contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 0
         val vibrate = if (phoneSaysNo) R.string.feedback_vibrate_off else R.string.feedback_vibrate
@@ -759,13 +760,14 @@ class MainActivity : AppCompatActivity() {
         val system = AudioManager.STREAM_SYSTEM
         val silenced = FeedbackPrefs.silenced(audio.ringerMode, audio.getStreamVolume(system), audio.isStreamMute(system))
         val sound = if (silenced) R.string.feedback_sound_off else R.string.feedback_sound
-        // Ticking a box shows what it does, there and then.
+        val trail = if (ValueAnimator.areAnimatorsEnabled()) R.string.feedback_trail else R.string.feedback_trail_off
+        // Ticking a box plays what it does, there and then; the trail shows on the keyboard.
         val feedback = KeyFeedback(PhoneOutput(this))
         AlertDialog.Builder(this)
             .setTitle(R.string.feedback)
             .setMultiChoiceItems(
-                arrayOf(getString(vibrate), getString(sound)),
-                booleanArrayOf(now.vibrate, now.sound),
+                arrayOf(getString(vibrate), getString(sound), getString(trail)),
+                booleanArrayOf(now.vibrate, now.sound, now.trail),
             ) { _, i, on ->
                 repo.setPreference(keys[i], on.toString())
                 feedback.sample(FeedbackPrefs(vibrate = on && i == 0, sound = on && i == 1))

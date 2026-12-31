@@ -16,14 +16,15 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** The two switches in the app: on their own, whatever the phone's touch sounds say. */
-data class FeedbackPrefs(val vibrate: Boolean = true, val sound: Boolean = false) {
+/** The switches in the app: on their own, whatever the phone's touch sounds say. [trail] is the keyboard's to draw. */
+data class FeedbackPrefs(val vibrate: Boolean = true, val sound: Boolean = false, val trail: Boolean = true) {
     /** A key makes no noise on a phone that was told to be quiet. */
     fun sounds(ringerMode: Int): Boolean = sound && ringerMode == AudioManager.RINGER_MODE_NORMAL
 
     companion object {
         const val VIBRATE_KEY = "key_vibration"
         const val SOUND_KEY = "key_sound"
+        const val TRAIL_KEY = "key_trail"
 
         /**
          * Whether the phone silences the key sound now. With Do Not Disturb
@@ -35,7 +36,11 @@ data class FeedbackPrefs(val vibrate: Boolean = true, val sound: Boolean = false
             ringerMode != AudioManager.RINGER_MODE_NORMAL || muted || systemVolume == 0
 
         fun read(get: (String) -> String?) = FeedbackPrefs().let {
-            FeedbackPrefs(get(VIBRATE_KEY)?.toBooleanStrictOrNull() ?: it.vibrate, get(SOUND_KEY)?.toBooleanStrictOrNull() ?: it.sound)
+            FeedbackPrefs(
+                get(VIBRATE_KEY)?.toBooleanStrictOrNull() ?: it.vibrate,
+                get(SOUND_KEY)?.toBooleanStrictOrNull() ?: it.sound,
+                get(TRAIL_KEY)?.toBooleanStrictOrNull() ?: it.trail,
+            )
         }
     }
 }
