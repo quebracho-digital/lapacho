@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Analyse terms with a model you run: a Lapacho plugin (desktop).
 
 The clip arrives on standard input; the report goes to standard output, and

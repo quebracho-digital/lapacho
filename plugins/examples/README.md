@@ -47,3 +47,6 @@ rather than a server you run, the clip goes there. `~/go/bin`, where
 usually doesn't have it. A typo in a pattern's name only shows up as
 Fabric's error, so give your favourite patterns a file each, like
 `fabric-summarize.json`. Masked clips never reach a plugin.
+
+**Licence:** GPL-3.0-or-later, like the rest of Lapacho
+([`LICENSING.md`](../../LICENSING.md)).
