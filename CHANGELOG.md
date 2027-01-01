@@ -4,21 +4,36 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
-### Desktop — Mermaid 11
+### Plugins — the ones in the repository are under the GPL too (`0.1.60`)
+
+*Lapacho Terms*, the app of *Lapacho Voice* and the example plugins carried no
+licence of their own. They are now GPL-3.0-or-later, like the rest.
+
+### Releases — what each build carries, with its licences (`0.1.60`)
+
+Each release now has a `third-party-*.txt` per build: every library inside the
+app, the two plugin apps and the installers, with its licence in full. The word
+lists' notices go out too, in `NOTICE-dictionaries.txt`.
+
+### README — Thanks (`0.1.60`)
+
+The projects and studies Lapacho learned from, and what it owes each one.
+
+### Desktop — Mermaid 11 (`0.1.60`)
 
 Diagrams are drawn by Mermaid 11.17.2 instead of 10.9.6. The old one carried
 ELK, a layout engine whose licence does not mix with the GPL, and had three
 published security advisories, all fixed in the new one. A `flowchart-elk`
 diagram is now laid out by the ordinary engine.
 
-### Lapacho is now under the GPL
+### Lapacho is now under the GPL (`0.1.60`)
 
 The core and the apps move from MIT OR Apache-2.0 to **GPL-3.0-or-later**:
 whoever distributes a modified Lapacho has to share its source under the same
 licence. Versions up to `0.1.59` stay under MIT OR Apache-2.0. What covers what,
 plugins and dictionaries included, is in `LICENSING.md`.
 
-### Dictionaries — the right licence in their notices
+### Dictionaries — the right licence in their notices (`0.1.60`)
 
 The word lists come from hermitdave/FrequencyWords, whose code is MIT but whose
 lists are CC BY-SA 4.0. Our notices said MIT for both. They now name the right
