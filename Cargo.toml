@@ -17,7 +17,7 @@ exclude = ["apps/desktop/ui"]
 [workspace.package]
 # Desktop's version: versionName (apps/mobile/android/app/build.gradle.kts)
 # without its suffix. CI fails when they differ.
-version = "0.1.59"
+version = "0.1.60"
 edition = "2024"
 license = "GPL-3.0-or-later"
 authors = ["Leonardo Fishman", "Quebracho Digital"]

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Summarize a YouTube video from its link: a Lapacho plugin (desktop).
 
 The clip holds a YouTube URL (or a bare video id). The transcript is

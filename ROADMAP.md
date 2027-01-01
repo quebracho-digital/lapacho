@@ -608,6 +608,8 @@ What to work on, in order. The sections below hold the detail.
       (Apache-2.0): the route for Hebrew.
     - Out, by licence: NVIDIA Parakeet / Canary and Kyutai STT (CC-BY-4.0),
       SenseVoice / Fun-ASR (own licence).
+      Parakeet was chosen later all the same (*Engine chosen*, above): the
+      user imports it, no build carries it.
   - **Runtime: sherpa-onnx** (Apache-2.0, active, Android, Kotlin and Rust
     bindings): runs Qwen3-ASR, Moonshine, Whisper, voice activity detection
     and diarization, so one engine covers dictation and conversations.
@@ -759,6 +761,7 @@ What to work on, in order. The sections below hold the detail.
 
 ## We do not use
 
-- **Nothing from Diodon** or other GTK/Vala managers: our own architecture (Rust +
-  Tauri 2, UI-free core). The only conceptually comparable thing is "recent list
-  in the tray", which is implemented using Tauri's tray API.
+- **No code from Diodon** or other GTK/Vala managers: our own architecture (Rust +
+  Tauri 2, UI-free core). What we owe Diodon is ideas: the care for the privacy
+  of what you copy, which made us start Lapacho, and its recent clips in the
+  tray menu, our model for speed, implemented here with Tauri's tray API.

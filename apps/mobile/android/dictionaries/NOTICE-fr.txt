@@ -2,7 +2,7 @@ French word list: fr.txt
 
 Derived from hermitdave/FrequencyWords (2018 list, fr_50k.txt),
 https://github.com/hermitdave/FrequencyWords — word frequencies counted over
-the OpenSubtitles corpus.
+the OpenSubtitles corpus, http://www.opensubtitles.org/.
 
 Built by dictionaries/build.py (fr recipe, see docs/DICTIONARIES.md):
 only plain lowercase words (a-z plus à â æ ç é è ê ë î ï ô œ ù û ü ÿ) are

@@ -2,7 +2,7 @@ English word list: en.txt
 
 Derived from hermitdave/FrequencyWords (2018 English list, en_50k.txt),
 https://github.com/hermitdave/FrequencyWords — word frequencies counted over
-the OpenSubtitles corpus.
+the OpenSubtitles corpus, http://www.opensubtitles.org/.
 
 Built with the recipe in docs/DICTIONARIES.md: entries that are not plain
 lowercase a-z are dropped, as are one-letter words other than a and i. The

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fact check a clip with a model you run: a Lapacho plugin (desktop).
 
 Sends the clip with Fabric's `analyze_claims` pattern to the same

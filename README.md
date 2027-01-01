@@ -51,7 +51,8 @@ Part of the **Quebracho Digital** ecosystem. Replaces the prototypes
 > **Downloads:** [GitHub Releases](https://github.com/quebracho-digital/lapacho/releases)
 > — the Android APK and the desktop installers (`.deb`, `.rpm`, `.AppImage`,
 > `.msi`, `.exe`, `.dmg`), each with its `.sha256`, and the official keyboard
-> dictionaries (`lapacho-dict-<lang>-<hash>.dict`; see [Mobile](#mobile)). The desktop installers are
+> dictionaries (`lapacho-dict-<lang>-<hash>.dict`; see [Mobile](#mobile)), with
+> their licence notices. The desktop installers are
 > unsigned: Windows shows SmartScreen, and macOS needs right-click → Open the
 > first time. [Obtainium](#android-without-googles-permission) installs the APK
 > from GitHub and keeps it updated.
@@ -159,6 +160,7 @@ lapacho/
    │  └─ assets/dict/   # bundled word lists (es, en)
    ├─ dictionaries/ # official importable lists (en, it, fr, de, pt-br, ru, he) + NOTICEs
    ├─ plugin-terms/ # Lapacho Terms, the first plugin app (separate APK)
+   ├─ plugin-voice/ # Lapacho Voice, dictation (separate APK)
    └─ rust-bridge/  # lapacho-core + lapacho-predict for Android via uniffi
 ```
 
@@ -446,10 +448,29 @@ or add `LAPACHO_TRACE=1` to the `Exec` line in
 Full details and minor pending items: see [`ROADMAP.md`](ROADMAP.md). What was
 evaluated and rejected, with the evidence: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
+## Thanks
+
+Ideas, not code, unless a line says otherwise.
+
+- [Diodon](https://github.com/diodon-dev/diodon): the reason Lapacho exists. Learning how it handles the privacy of what you copy is what made us start a clipboard manager built around privacy. Its recent clips in the tray menu are still our model for speed.
+- Claude, by Anthropic: design, code, tests and reviews, side by side with Leo from idea to release. Claude is named as co-author in most of the commits.
+- [SHARK2](https://pokristensson.com/pubs/KristenssonUIST2004.pdf), by Per Ola Kristensson and Shumin Zhai: how swipe typing matches the path of a finger to a word.
+- [Brave Sync](https://github.com/brave/go-sync): a chain of devices paired with a QR code or 24 words, with no account.
+- [KeePassDX](https://github.com/Kunzisoft/KeePassDX): its Magikeyboard, a keyboard that types a secret so it never goes through the clipboard.
+- [HeliBoard](https://github.com/Helium314/HeliBoard): a reference for how an Android keyboard should live and stay accessible.
+- [Spotlighting](https://arxiv.org/abs/2403.14720), by Keegan Hines and others at Microsoft: marking copied text as data before a language model reads it.
+- [Key-target resizing](https://microsoft.com/en-us/research/wp-content/uploads/2016/02/paper-final.pdf), by Asela Gunawardana, Tim Paek and Christopher Meek: the centre of a key always types that key.
+- Studies of how fingers land on a touchscreen, by [Findlater and Wobbrock](https://doi.org/10.1145/2207676.2208520), [Henze, Rukzio and Boll](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/1-hci/hci-paper/2012/2012-henze_observational.pdf), [Holz and Baudisch](https://siplab.org/projects/Understanding_Touch), and [Sivek and Riley](https://arxiv.org/pdf/2209.11311): the evidence behind Learn my taps.
+- [Fabric](https://github.com/danielmiessler/fabric), by Daniel Miessler: the prompt patterns our example plugins run.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx): the engine that turns speech into text on the device.
+- [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), by NVIDIA (CC BY 4.0): the speech model Lapacho Voice runs.
+- [FrequencyWords](https://github.com/hermitdave/FrequencyWords), by Hermit Dave ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), counted over [OpenSubtitles](http://www.opensubtitles.org/): the word lists, which we filtered and changed. Our versions keep that license.
+
 ## License
 
-The core (`lapacho-core`) and the apps are free software under
-**GPL-3.0-or-later**. Versions up to `0.1.59` were published under MIT OR
-Apache-2.0 and stay under it. The dictionaries are CC BY-SA 4.0.
-Quebracho Digital's proprietary plugins and integrations are closed source.
+The core (`lapacho-core`), the apps and the plugins in this repository are free
+software under **GPL-3.0-or-later**. Versions up to `0.1.59` were published
+under MIT OR Apache-2.0 and stay under it. The dictionaries are CC BY-SA 4.0.
+The third-party code inside each build is listed in its release
+(`third-party-*.txt`).
 See [`LICENSING.md`](LICENSING.md).
