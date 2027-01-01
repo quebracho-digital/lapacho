@@ -9,10 +9,12 @@
 Run from the repository root. Rust crates come from `cargo tree` for that
 target, with the licence files each crate ships. deps.txt is the output of
 `gradle -q :<module>:dependencies --configuration releaseRuntimeClasspath`.
-What neither knows (native code inside sherpa-onnx, JNA, Mermaid) is listed in
-this file, by hand: NATIVE has to follow sherpa-onnx when its crate changes,
-and the run fails if the versions differ. --appdir adds the system libraries
-an AppImage carries, from the packages of the Debian or Ubuntu that built it.
+What neither knows (native code inside sherpa-onnx, JNA, Mermaid, the GStreamer
+plugin Tauri puts in the .deb and the .rpm) is listed in this file, by hand:
+NATIVE has to follow sherpa-onnx when its crate changes, and the run fails if
+the versions differ. --appdir adds the system libraries
+an AppImage carries, from the packages of the Debian or Ubuntu that built it;
+one without a package or a copyright file stops the run.
 """
 import argparse
 import json
@@ -43,6 +45,8 @@ NATIVE = [
     ("JSON for Modern C++ 3.12.0", "MIT", "https://github.com/nlohmann/json", ["nlohmann-json"]),
 ]
 PORTAUDIO = ("PortAudio 19.7.0", "MIT", "https://www.portaudio.com", ["portaudio"])
+# Tauri's bundler adds it to the .deb and the .rpm, already built.
+GSTREAMER = ("gst-plugin-tauri 0.0.2 (libgsttauriasset.so)", "MIT OR Apache-2.0", "https://github.com/tauri-apps/tauri-gstreamer-plugin", ["gst-plugin-tauri", "apache-2.0"])
 JNA = [
     ("Java Native Access", "Apache-2.0 OR LGPL-2.1-or-later", "https://github.com/java-native-access/jna", ["jna", "apache-2.0"]),
     ("libffi, inside JNA", "MIT", "https://github.com/libffi/libffi", ["libffi"]),
@@ -149,8 +153,9 @@ class List:
             if os.path.exists(doc):
                 self.text(read(doc), f"{package} {version}")
             else:
-                lines[-1] += " (no copyright file installed)"
-        lines += [f"{n}: no package owns it" for n in sorted(names - set(owners))]
+                sys.exit(f"{package}: no copyright file installed")
+        if names - set(owners):
+            sys.exit(f"no package owns {', '.join(sorted(names - set(owners)))}")
         self.section("System libraries inside the AppImage (not in the .deb or the .rpm)", lines)
 
     def write(self, title):
@@ -180,6 +185,8 @@ def main():
         mermaid = read(os.path.join(ROOT, "apps/desktop/ui/vendor/NOTICE-mermaid.txt"))
         out.section("Mermaid", ["Draws the diagrams. Its notice, and the libraries it bundles, are below."])
         out.text(mermaid, "Mermaid")
+        if "linux" in a.target:
+            out.section("GStreamer plugin inside the .deb and the .rpm", out.known([GSTREAMER]))
         if a.appdir:
             out.appdir(a.appdir)
         return out.write(f"Lapacho for desktop ({a.target})")
