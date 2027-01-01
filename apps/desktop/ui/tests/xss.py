@@ -13,6 +13,9 @@ does an alert.
 Twice: with the app's CSP (tauri.conf.json), and without it, so the
 sanitizers have to hold on their own too.
 
+With the CSP, a style of the page that the policy blocks fails the test as well:
+without them Mermaid draws black shapes and a skin does nothing.
+
 Run from the repo root, with the system Python (it has PyGObject):
   /usr/bin/python3 apps/desktop/ui/tests/xss.py [--dist DIR]
 --dist reuses a `trunk build` output instead of building one. Needs a display
@@ -36,6 +39,10 @@ MOCK = """
 window.__calls = [];
 window.__errors = [];
 window.addEventListener('error', (e) => window.__errors.push(String(e.message)));
+window.__styles = [];
+document.addEventListener('securitypolicyviolation', (e) => {
+  if (e.effectiveDirective.startsWith('style-src')) window.__styles.push(`${e.effectiveDirective} ${e.blockedURI}`);
+});
 window.alert = (m) => window.__calls.push({cmd: 'alert', args: String(m)});
 const ITEMS = %s;
 const REPLIES = {get_history: ITEMS, search_history: ITEMS, get_persist_level: 'none',
@@ -61,7 +68,7 @@ window.addEventListener('load', async () => {
   }
   const div = document.createElement('div');
   div.id = 'RESULT';
-  div.textContent = JSON.stringify({listed: document.querySelectorAll('li.item').length, opened, calls: window.__calls, errors: window.__errors});
+  div.textContent = JSON.stringify({listed: document.querySelectorAll('li.item').length, opened, calls: window.__calls, errors: window.__errors, styles: [...new Set(window.__styles)]});
   document.body.appendChild(div);
 });
 """
@@ -76,12 +83,18 @@ def prepare(dist, out, items, with_csp):
     page = open(os.path.join(out, "index.html")).read()
     head = '<script src="mock.js"></script>'
     if with_csp:
-        csp = json.load(open(os.path.join(ROOT, "apps/desktop/src-tauri/tauri.conf.json")))["app"]["security"]["csp"]
+        security = json.load(open(os.path.join(ROOT, "apps/desktop/src-tauri/tauri.conf.json")))["app"]["security"]
+        csp = security["csp"]
         # Tauri allows the page's own inline scripts (trunk's wasm loader) by hash.
         hashes = " ".join(
             "'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
             for s in re.findall(r"<script[^>]*>(.*?)</script>", page, re.S) if s.strip())
         csp = csp.replace("script-src 'self'", f"script-src 'self' {hashes}")
+        # And each <style> of the page by nonce, unless told not to: one nonce
+        # makes the browser ignore 'unsafe-inline', so every other style goes.
+        if "style-src" not in security.get("dangerousDisableAssetCspModification", []):
+            page = page.replace("<style", '<style nonce="xss-test"')
+            csp = csp.replace("style-src", "style-src 'nonce-xss-test'")
         head = f'<meta http-equiv="Content-Security-Policy" content="{csp}">' + head
     page = page.replace("<head>", "<head>" + head, 1)
     open(os.path.join(out, "index.html"), "w").write(page)
@@ -144,11 +157,14 @@ def main():
         label = "with CSP" if with_csp else "without CSP"
         bad = [c for c in r.get("calls", []) if c["cmd"] not in ALLOWED]
         missing = sorted({i["id"] for i in items} - set(r.get("opened", [])))
-        ok = r and not bad and not missing
+        styles = r.get("styles", [])
+        ok = r and not bad and not missing and not styles
         failed |= not ok
         print(f"{label}: {'ok' if ok else 'FAILED'} — {r.get('listed', 0)} listed, {len(r.get('opened', []))} opened")
         for c in bad:
             print(f"  executed: {c['cmd']} {json.dumps(c.get('args'))}")
+        for s in styles:
+            print(f"  style blocked: {s}")
         if missing:
             print(f"  not opened: {', '.join(missing)}")
             for e in r.get("errors", []):

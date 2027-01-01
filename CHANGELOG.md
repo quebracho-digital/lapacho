@@ -4,6 +4,14 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Desktop — diagrams and skins get their colours (`0.1.60`)
+
+Diagrams came out as black shapes with the text cut off, and a `skin.toml` did
+nothing. Tauri adds a nonce to the window's style policy, and with one there the
+browser ignores the `'unsafe-inline'` that Mermaid and the skin depend on. The
+policy for styles is now the one written in `tauri.conf.json`. Scripts keep
+their hashes and nonces.
+
 ### Plugins — the ones in the repository are under the GPL too (`0.1.60`)
 
 *Lapacho Terms*, the app of *Lapacho Voice* and the example plugins carried no
