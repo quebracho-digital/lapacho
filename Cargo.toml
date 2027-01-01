@@ -19,7 +19,7 @@ exclude = ["apps/desktop/ui"]
 # without its suffix. CI fails when they differ.
 version = "0.1.59"
 edition = "2024"
-license = "MIT OR Apache-2.0"
+license = "GPL-3.0-or-later"
 authors = ["Leonardo Fishman", "Quebracho Digital"]
 repository = "https://github.com/quebracho-digital/lapacho"
 rust-version = "1.85"

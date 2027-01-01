@@ -3,7 +3,7 @@
 [![Rust 1.85+, edition 2024](https://img.shields.io/badge/Rust-1.85%2B%20%C2%B7%202024-000000?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![Desktop and Android](https://img.shields.io/badge/platforms-desktop%20%C2%B7%20Android-3DDC84?logo=android&logoColor=white)
 ![Status: active](https://img.shields.io/badge/status-active-2EA44F)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](LICENSING.md)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSING.md)
 
 A **secure** clipboard manager for the desktop and Android. It classifies, sanitizes, and masks
 content before it reaches the UI: credentials and secrets are never shown in
@@ -448,6 +448,8 @@ evaluated and rejected, with the evidence: [`docs/DECISIONS.md`](docs/DECISIONS.
 
 ## License
 
-The core (`lapacho-core`) and the app are released under **MIT OR Apache-2.0**.
+The core (`lapacho-core`) and the apps are free software under
+**GPL-3.0-or-later**. Versions up to `0.1.59` were published under MIT OR
+Apache-2.0 and stay under it. The dictionaries are CC BY-SA 4.0.
 Quebracho Digital's proprietary plugins and integrations are closed source.
 See [`LICENSING.md`](LICENSING.md).

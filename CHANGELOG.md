@@ -4,6 +4,13 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Lapacho is now under the GPL
+
+The core and the apps move from MIT OR Apache-2.0 to **GPL-3.0-or-later**:
+whoever distributes a modified Lapacho has to share its source under the same
+licence. Versions up to `0.1.59` stay under MIT OR Apache-2.0. What covers what,
+plugins and dictionaries included, is in `LICENSING.md`.
+
 ### Dictionaries — the right licence in their notices
 
 The word lists come from hermitdave/FrequencyWords, whose code is MIT but whose

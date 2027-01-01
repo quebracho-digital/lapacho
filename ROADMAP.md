@@ -396,7 +396,7 @@ What to work on, in order. The sections below hold the detail.
 
 ### 📦 Project
 
-- [x] `LICENSE-APACHE` — full standard text present with copyright line filled in.
+- [x] `LICENSE` — GPL-3.0-or-later after `0.1.59`; MIT OR Apache-2.0 up to it.
 - [x] **Android distribution without Google** (2026-10-09) — Lapacho won't
   register with Google's developer verification (certified phones, 2027).
   APKs signed with a release key instead of the debug key (one forced

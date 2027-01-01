@@ -2,7 +2,7 @@
 # Format: docs/DICTIONARIES.md ("Phrases"). `context > phrase | phrase`, best
 # first, the strip shows the first three. Contexts are one or two words;
 # case and accents do not matter. Rioplatense first where it differs.
-# Licence: MIT, like the rest of the repository.
+# Licence: GPL-3.0-or-later, like the rest of the repository.
 
 # Greetings and goodbyes
 hola > ¿cómo estás? | ¿cómo andás? | ¿todo bien?
