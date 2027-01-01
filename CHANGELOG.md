@@ -4,6 +4,13 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Dictionaries — the right licence in their notices
+
+The word lists come from hermitdave/FrequencyWords, whose code is MIT but whose
+lists are CC BY-SA 4.0. Our notices said MIT for both. They now name the right
+licence, credit the author and say what we changed. The dictionaries themselves
+are the same files.
+
 ### Keyboard — see where your finger pressed (`0.1.59`)
 
 As a finger lifts, a soft drop marks the exact point it pressed, strongest there
