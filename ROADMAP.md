@@ -396,7 +396,7 @@ What to work on, in order. The sections below hold the detail.
 
 ### 📦 Project
 
-- [x] `LICENSE-APACHE` — full standard text present with copyright line filled in.
+- [x] `LICENSE` — GPL-3.0-or-later after `0.1.59`; MIT OR Apache-2.0 up to it.
 - [x] **Android distribution without Google** (2026-10-09) — Lapacho won't
   register with Google's developer verification (certified phones, 2027).
   APKs signed with a release key instead of the debug key (one forced
@@ -427,7 +427,7 @@ What to work on, in order. The sections below hold the detail.
   `docs/ARQUITECTURA_MOBILE_ANDROID.md` §6, decisions in `docs/DECISIONS.md`.
   Done: `lapacho-predict` (prefix completion over a word list, accent- and
   case-insensitive), exposed as `WordPredictor` through the uniffi bridge,
-  bundled Spanish dictionary (49 526 words, `assets/dict/es.txt`, MIT) and the
+  bundled Spanish dictionary (49 526 words, `assets/dict/es.txt`, CC BY-SA 4.0) and the
   suggestion strip in the IME, which takes over the paste strip while a word
   is being typed. Pending, in order:
   - [x] **Spell correction** (`0.1.24`) — `Predictor::correct`: optimal

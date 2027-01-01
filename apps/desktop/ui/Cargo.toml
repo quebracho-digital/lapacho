@@ -3,7 +3,7 @@ name = "lapacho-ui"
 version = "0.1.0"
 edition = "2021"
 description = "Lapacho desktop frontend (Leptos/WASM)"
-license = "MIT OR Apache-2.0"
+license = "GPL-3.0-or-later"
 publish = false
 
 # Standalone (excluded from the workspace): Trunk builds this for wasm32. It

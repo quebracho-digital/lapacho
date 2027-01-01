@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds the official dictionaries from hermitdave/FrequencyWords (MIT).
+"""Builds the official dictionaries from hermitdave/FrequencyWords
+(lists under CC BY-SA 4.0, and so is what this writes; see NOTICE-<lang>.txt).
 
     python3 build.py <lang> <frequency list>   # e.g. build.py fr fr_50k.txt > fr.txt
 

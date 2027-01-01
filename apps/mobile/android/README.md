@@ -28,7 +28,7 @@ app and the keyboard (IME), which capture and paste the clipboard.
   completes the word), never applied on space.
 - **Suggestions, but no user model.** `crates/lapacho-predict` completes the
   word being typed out of `app/src/main/assets/dict/es.txt` (49 526 words with
-  frequencies, MIT, see `NOTICE-es.txt` beside it), reached through
+  frequencies, CC BY-SA 4.0, see `NOTICE-es.txt` beside it), reached through
   `WordPredictor` in the uniffi bridge. The dictionary is fixed: nothing typed
   is stored, counted or modelled, with two exceptions, both explicit. A long
   press on the word offers a chip, one word per press, into the `lexicon`

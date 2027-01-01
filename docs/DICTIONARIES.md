@@ -159,7 +159,10 @@ to load: it just never matches.
 ## Making one from a frequency list
 
 [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords)
-(MIT) has lists for ~50 languages, counted over subtitles. It is where the
+has lists for ~50 languages, counted over subtitles. Its code is MIT, but the
+lists are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): a
+dictionary made from one and passed on must credit it, say what was changed and
+keep that licence, as our `NOTICE-<lang>.txt` files do. It is where the
 bundled Spanish and English come from; the Spanish one also has "blockchain",
 added by us. English, for example:
 
