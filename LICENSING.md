@@ -40,6 +40,9 @@ Each has a `NOTICE-<lang>.txt` beside it. The emoji list is under the Unicode
 License v3
 ([`NOTICE-emoji.txt`](apps/mobile/android/tools/NOTICE-emoji.txt)).
 
+The desktop app carries Mermaid, under MIT
+([`NOTICE-mermaid.txt`](apps/desktop/ui/vendor/NOTICE-mermaid.txt)).
+
 ## Contributions
 
 Unless you state otherwise, a contribution to the free parts is licensed under

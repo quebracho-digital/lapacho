@@ -6,6 +6,9 @@ if (window.mermaid) {
     startOnLoad: false,
     theme: "dark",
     securityLevel: "strict",
+    // We show our own message; without this mermaid also leaves its error
+    // drawing at the bottom of the page.
+    suppressErrorRendering: true,
   });
 }
 

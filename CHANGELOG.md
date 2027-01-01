@@ -4,6 +4,13 @@ All notable changes to Lapacho are recorded here. Newest first.
 
 ## Unreleased
 
+### Desktop — Mermaid 11
+
+Diagrams are drawn by Mermaid 11.17.2 instead of 10.9.6. The old one carried
+ELK, a layout engine whose licence does not mix with the GPL, and had three
+published security advisories, all fixed in the new one. A `flowchart-elk`
+diagram is now laid out by the ordinary engine.
+
 ### Lapacho is now under the GPL
 
 The core and the apps move from MIT OR Apache-2.0 to **GPL-3.0-or-later**:
