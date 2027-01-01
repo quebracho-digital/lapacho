@@ -2,7 +2,7 @@ Russian word list: ru.txt
 
 Derived from hermitdave/FrequencyWords (2018 list, ru_50k.txt),
 https://github.com/hermitdave/FrequencyWords — word frequencies counted over
-the OpenSubtitles corpus.
+the OpenSubtitles corpus, http://www.opensubtitles.org/.
 
 Built by dictionaries/build.py (ru recipe, see docs/DICTIONARIES.md):
 only lowercase Cyrillic words (а-я and ё) are kept, and of the one-letter

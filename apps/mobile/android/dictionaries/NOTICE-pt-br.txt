@@ -2,7 +2,7 @@ Brazilian Portuguese word list: pt-br.txt
 
 Derived from hermitdave/FrequencyWords (2018 list, pt_br_50k.txt),
 https://github.com/hermitdave/FrequencyWords — word frequencies counted over
-the OpenSubtitles corpus.
+the OpenSubtitles corpus, http://www.opensubtitles.org/.
 
 Built by dictionaries/build.py (pt-br recipe, see docs/DICTIONARIES.md):
 only plain lowercase words (a-z plus à á â ã ç é ê í ó ô õ ú) are kept, and of

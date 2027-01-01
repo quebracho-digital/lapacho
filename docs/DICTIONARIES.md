@@ -159,8 +159,8 @@ to load: it just never matches.
 ## Making one from a frequency list
 
 [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords)
-has lists for ~50 languages, counted over subtitles. Its code is MIT, but the
-lists are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): a
+has lists for ~50 languages, counted over the subtitles of
+[OpenSubtitles](http://www.opensubtitles.org/). Its code is MIT, but the lists are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): a
 dictionary made from one and passed on must credit it, say what was changed and
 keep that licence, as our `NOTICE-<lang>.txt` files do. It is where the
 bundled Spanish and English come from; the Spanish one also has "blockchain",
@@ -264,7 +264,8 @@ viga
 
 1. Build it with a recipe above and commit it to
    `apps/mobile/android/dictionaries/<lang>.txt`, with a `NOTICE-<lang>.txt`
-   saying where the words came from and under what licence.
+   saying where the words came from and under what licence. The release carries
+   these notices together, as `NOTICE-dictionaries.txt`.
 2. Add its SHA-256 to `OFFICIAL_DICTIONARIES` in `Predict.kt`.
    `PredictTest.officialHashesMatchTheCommittedDictionaries` fails until the
    list and the committed files agree exactly — both ways.

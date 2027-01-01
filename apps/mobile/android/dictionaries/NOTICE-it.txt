@@ -2,7 +2,7 @@ Italian word list: it.txt
 
 Derived from hermitdave/FrequencyWords (2018 Italian list, it_50k.txt),
 https://github.com/hermitdave/FrequencyWords — word frequencies counted over
-the OpenSubtitles corpus.
+the OpenSubtitles corpus, http://www.opensubtitles.org/.
 
 Built with the recipe in docs/DICTIONARIES.md: entries that are not plain
 lowercase letters (a-z plus à è é ì í ò ó ù ú) are dropped — elisions such as

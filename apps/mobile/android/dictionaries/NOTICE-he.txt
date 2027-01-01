@@ -2,7 +2,7 @@ Hebrew word list: he.txt
 
 Derived from hermitdave/FrequencyWords (2018 Hebrew list, he_50k.txt),
 https://github.com/hermitdave/FrequencyWords — word frequencies counted over
-the OpenSubtitles corpus.
+the OpenSubtitles corpus, http://www.opensubtitles.org/.
 
 Built with the recipe in docs/DICTIONARIES.md: only entries made of the 27
 Hebrew letters (22 plus the 5 final forms) and longer than one letter are
